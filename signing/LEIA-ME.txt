@@ -1,0 +1,1 @@
+senha=nextpdf2026 alias=nextpdf

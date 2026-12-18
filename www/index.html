@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NextPDF</title>
+<meta name="claude:search" content="Editor de PDF completo no estilo Acrobat: abre PDFs, assina, edita textos, anota, preenche formulários e organiza, insere, mescla e gira páginas. Visual profissional com modo claro e escuro. Protótipo do app Android NextPDF.">
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="splash"><div class="ring"></div><div class="ring r2"></div><div class="sic"><svg viewBox="0 0 108 108"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#0b5f8a"/></linearGradient></defs><rect width="108" height="108" fill="url(#gs)"/><rect x="31" y="25" width="46" height="58" rx="7" fill="#fff" opacity=".22"/><path d="M42 41l15 13-15 13M58 41l15 13-15 13" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div><div class="swm"><span class="" style="animation-delay:1.00s">N</span><span class="" style="animation-delay:1.08s">e</span><span class="" style="animation-delay:1.16s">x</span><span class="" style="animation-delay:1.24s">t</span><span class="x" style="animation-delay:1.32s">P</span><span class="x" style="animation-delay:1.40s">D</span><span class="x" style="animation-delay:1.48s">F</span></div><div class="sbar"><i></i></div></div>
+
+<div id="app">
+
+  <!-- ============ HOME ============ -->
+  <section id="home">
+    <div class="home-in">
+      <div class="brand">
+        <div class="logo"><svg viewBox="0 0 108 108"><defs><linearGradient id="gi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#0b5f8a"/></linearGradient></defs><rect width="108" height="108" fill="url(#gi)"/><rect x="31" y="25" width="46" height="58" rx="7" fill="#fff" opacity=".22"/><path d="M42 41l15 13-15 13M58 41l15 13-15 13" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+        <div>
+          <h1>NextPDF</h1>
+          <p>Ver, assinar, editar e organizar PDFs</p>
+        </div>
+        <button class="ib" id="homeTheme" aria-label="Tema"><i data-lucide="moon"></i></button>
+      </div>
+
+      <button class="cta" id="hOpen"><i data-lucide="folder-open"></i><span><b>Abrir PDF</b><small>Escolher um arquivo do aparelho</small></span></button>
+
+      <div class="grid2">
+        <button class="card" id="hBlank"><i data-lucide="file-plus-2"></i><b>Página em branco</b><small>Criar documento novo</small></button>
+        <button class="card" id="hImages"><i data-lucide="images"></i><b>Imagens para PDF</b><small>Fotos viram páginas</small></button>
+        <button class="card" id="hMerge"><i data-lucide="combine"></i><b>Mesclar PDFs</b><small>Juntar vários arquivos</small></button>
+        <button class="card" id="hSample"><i data-lucide="sparkles"></i><b>Documento de exemplo</b><small>Para testar tudo</small></button>
+      </div>
+
+      <h2>Recursos</h2>
+      <ul class="feat">
+        <li><i data-lucide="signature"></i>Assinatura, rubrica, data e carimbos</li>
+        <li><i data-lucide="text-cursor-input"></i>Editar textos existentes e adicionar novos</li>
+        <li><i data-lucide="highlighter"></i>Destacar, sublinhar, riscar, caneta e formas</li>
+        <li><i data-lucide="layout-grid"></i>Organizar, girar, excluir, duplicar e mover páginas</li>
+        <li><i data-lucide="file-input"></i>Inserir páginas de outro PDF ou imagem</li>
+        <li><i data-lucide="form-input"></i>Preencher formulários</li>
+        <li><i data-lucide="droplets"></i>Marca d'água, numeração, cabeçalho e rodapé</li>
+      </ul>
+      <p class="privacy"><i data-lucide="shield-check"></i>Tudo é processado no seu aparelho. Nenhum arquivo é enviado a servidores.</p>
+    </div>
+  </section>
+
+  <!-- ============ EDITOR ============ -->
+  <section id="editor" hidden>
+    <header id="top">
+      <button class="ib" id="bBack" aria-label="Voltar"><i data-lucide="chevron-left"></i></button>
+      <div class="title"><b id="docName">documento.pdf</b><small id="docInfo"></small></div>
+      <button class="ib" id="bUndo" aria-label="Desfazer"><i data-lucide="undo-2"></i></button>
+      <button class="ib" id="bRedo" aria-label="Refazer"><i data-lucide="redo-2"></i></button>
+      <button class="save" id="bSave"><i data-lucide="download"></i><span>Salvar</span></button>
+    </header>
+
+    <div id="searchbar" hidden>
+      <i data-lucide="search"></i>
+      <input id="qInput" type="search" placeholder="Buscar no documento" autocomplete="off">
+      <span id="qCount"></span>
+      <button class="ib sm" id="qPrev" aria-label="Anterior"><i data-lucide="chevron-up"></i></button>
+      <button class="ib sm" id="qNext" aria-label="Próximo"><i data-lucide="chevron-down"></i></button>
+      <button class="ib sm" id="qClose" aria-label="Fechar busca"><i data-lucide="x"></i></button>
+    </div>
+
+    <div class="vwrap">
+      <div id="viewer"><div id="pages"></div></div>
+      <button id="pagebadge">1 / 1</button>
+      <div id="ctx" hidden></div>
+    </div>
+
+    <div id="optbar" hidden></div>
+    <div id="toolbar"></div>
+    <nav id="tabs">
+      <button data-tab="view"><i data-lucide="eye"></i><span>Ver</span></button>
+      <button data-tab="annot"><i data-lucide="highlighter"></i><span>Anotar</span></button>
+      <button data-tab="sign"><i data-lucide="signature"></i><span>Assinar</span></button>
+      <button data-tab="edit"><i data-lucide="square-pen"></i><span>Editar</span></button>
+      <button data-tab="pages"><i data-lucide="layout-grid"></i><span>Páginas</span></button>
+      <button data-tab="more"><i data-lucide="ellipsis"></i><span>Mais</span></button>
+    </nav>
+  </section>
+
+</div>
+<div id="sheet-root"></div>
+<div id="pop-root"></div>
+<div id="toast" role="status"></div>
+<div id="busy" hidden><div class="spin"></div><span id="busyMsg">Processando…</span></div>
+
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/lucide.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/viewer.js"></script>
+<script src="js/items.js"></script>
+<script src="js/sign.js"></script>
+<script src="js/export.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
