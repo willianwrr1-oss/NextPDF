@@ -1,0 +1,60 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Criar projeto Android
+        run: |
+          npx cap add android
+          python3 patch_android.py
+          npx cap sync android
+
+      - name: Compilar APK assinado
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Preparar arquivo
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/NextPDF.apk
+          ls -la dist
+          echo "### NextPDF gerado" >> $GITHUB_STEP_SUMMARY
+          echo "Baixe em **Releases** o arquivo \`NextPDF.apk\`." >> $GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextPDF-apk
+          path: dist/NextPDF.apk
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: NextPDF build ${{ github.run_number }}
+          files: dist/NextPDF.apk
