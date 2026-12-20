@@ -45,7 +45,7 @@ const TABS = {
     tbBtn('download', 'Salvar PDF', exportAndSave), tbBtn('combine', 'Mesclar PDF', () => insertPagesFlow('pdf', S.pages.length - 1)),
     tbBtn('image', 'Imagem → página', () => insertPagesFlow('img', S.pages.length - 1)), tbBtn('droplets', 'Marca d’água', openWatermark),
     tbBtn('list-ordered', 'Cabeç./Numeração', openHeaderFooter), tbBtn('file-image', 'Página → imagem', openExportImage),
-    tbBtn('info', 'Propriedades', openProps), tbBtn('sun-moon', 'Tema', cycleTheme), tbBtn('x-circle', 'Fechar', closeDoc)]
+    tbBtn('info', 'Propriedades', openProps), tbBtn('download-cloud', 'Update', openUpdate), tbBtn('sun-moon', 'Tema', cycleTheme), tbBtn('x-circle', 'Fechar', closeDoc)]
 };
 function renderToolbar() {
   const tb = $('#toolbar'); tb.textContent = ''; tb.append(...TABS[S.tab]()); refreshIcons(); updateToolUi();
@@ -134,3 +134,11 @@ refreshIcons(); updateUndoUi();
 
 /* abertura animada */
 (function(){const sp=document.getElementById('splash');if(!sp)return;let done=0;const end=()=>{if(done)return;done=1;sp.classList.add('out');setTimeout(()=>sp.remove(),500)};setTimeout(end,3500);sp.addEventListener('click',end)})();
+
+/* Update: botão da tela inicial, selo no menu Mais e verificação automática */
+(function () {
+  const b = document.getElementById('hUpdate'); if (b) b.onclick = openUpdate;
+  const t = document.querySelector('#tabs [data-tab=more]'); if (t) t.append(h('span', { class: 'ubadge' }, '!'));
+  updInit();
+  updInstalled().then(i => { const e = document.getElementById('hUpdV'); if (e) e.textContent = 'Versão instalada: ' + i.versionName; });
+})();

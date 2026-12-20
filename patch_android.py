@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Roda depois de `npx cap add android`: ícones, splash, assinatura, versão e tema."""
-import os, re, shutil, sys, time, glob
+import os, re, shutil, sys, time, glob, json
 RES = 'android/app/src/main/res'
 APP = 'android/app'
-run = int(os.environ.get('GITHUB_RUN_NUMBER', '1'))
-vcode = int(time.time() // 60)          # sempre cresce: permite atualizar por cima
-vname = '1.0.%d' % run
+if not os.path.exists('build-info.json'):
+    os.system('python3 tools/stamp_build.py')
+_bi = json.load(open('build-info.json'))
+vcode = int(_bi['versionCode'])          # sempre cresce: permite atualizar por cima
+vname = _bi['versionName']               # vem de www/js/version.js (fonte única)
 
 # 1) ícones e splash
 for d in glob.glob(RES + '/mipmap-*') + glob.glob(RES + '/drawable*'):
@@ -38,3 +40,202 @@ b = b.replace('android {\n', 'android {\n' + sign, 1)
 b = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', b, count=1)
 open(g, 'w', encoding='utf-8').write(b)
 print('ok: versionCode', vcode, 'versionName', vname)
+
+
+# 4) Update dentro do app: plugin nativo, FileProvider próprio e manifesto
+#    (tudo é criado aqui; não depende de nenhum outro arquivo enviado ao repositório)
+PKG = 'com.willian.nextpdf'
+JDIR = APP + '/src/main/java/' + PKG.replace('.', '/')
+os.makedirs(JDIR, exist_ok=True)
+os.makedirs(RES + '/xml', exist_ok=True)
+
+open(RES + '/xml/nn_update_paths.xml', 'w', encoding='utf-8').write(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <cache-path name="update" path="update/" />\n'
+    '</paths>\n')
+
+open(JDIR + '/UpdateFileProvider.java', 'w', encoding='utf-8').write(
+    'package PKGNAME;\n\npublic class UpdateFileProvider extends androidx.core.content.FileProvider { }\n'.replace('PKGNAME', PKG))
+
+MAIN_JAVA = """package PKGNAME;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NextPdfPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+"""
+open(JDIR + '/MainActivity.java', 'w', encoding='utf-8').write(MAIN_JAVA.replace('PKGNAME', PKG))
+
+PLUGIN_JAVA = r"""package PKGNAME;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+
+import androidx.core.content.FileProvider;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+@CapacitorPlugin(name = "NextPdf")
+public class NextPdfPlugin extends Plugin {
+
+    @PluginMethod
+    public void getInfo(PluginCall call) {
+        try {
+            Context c = getContext();
+            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            long vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            JSObject o = new JSObject();
+            o.put("versionCode", vc);
+            o.put("versionName", pi.versionName);
+            o.put("packageName", c.getPackageName());
+            call.resolve(o);
+        } catch (Exception e) {
+            call.reject("Não foi possível ler a versão instalada: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        String u = call.getString("url");
+        if (u == null || !u.startsWith("https://")) { call.reject("Endereço inválido."); return; }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void updateInstall(final PluginCall call) {
+        final String url = call.getString("url");
+        if (url == null || !url.startsWith("https://")) { call.reject("Endereço de download inválido (precisa ser https)."); return; }
+        final Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            JSObject o = new JSObject();
+            o.put("status", "need_permission");
+            call.resolve(o);
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    File dir = new File(ctx.getCacheDir(), "update");
+                    if (!dir.exists()) dir.mkdirs();
+                    File apk = new File(dir, "NextPDF.apk");
+                    if (apk.exists()) apk.delete();
+
+                    HttpURLConnection c = null;
+                    String cur = url;
+                    for (int n = 0; n < 8; n++) {
+                        URL u = new URL(cur);
+                        if (!"https".equals(u.getProtocol())) throw new IOException("Redirecionamento para endereço não seguro.");
+                        HttpURLConnection t = (HttpURLConnection) u.openConnection();
+                        t.setInstanceFollowRedirects(false);
+                        t.setConnectTimeout(15000);
+                        t.setReadTimeout(30000);
+                        t.setRequestProperty("User-Agent", "NextPDF-Updater");
+                        int code = t.getResponseCode();
+                        if (code >= 300 && code < 400) {
+                            String loc = t.getHeaderField("Location");
+                            t.disconnect();
+                            if (loc == null) throw new IOException("Redirecionamento sem destino.");
+                            cur = new URL(u, loc).toString();
+                            continue;
+                        }
+                        if (code != 200) { t.disconnect(); throw new IOException("O servidor respondeu " + code + "."); }
+                        c = t;
+                        break;
+                    }
+                    if (c == null) throw new IOException("Muitos redirecionamentos.");
+
+                    long total = c.getContentLengthLong();
+                    long done = 0, lastEmit = 0;
+                    InputStream in = c.getInputStream();
+                    FileOutputStream out = new FileOutputStream(apk);
+                    byte[] buf = new byte[65536];
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        out.write(buf, 0, r);
+                        done += r;
+                        long now = System.currentTimeMillis();
+                        if (now - lastEmit > 250) {
+                            lastEmit = now;
+                            JSObject p = new JSObject();
+                            p.put("done", done);
+                            p.put("total", total);
+                            notifyListeners("updateProgress", p);
+                        }
+                    }
+                    out.close();
+                    in.close();
+                    c.disconnect();
+                    JSObject fin = new JSObject();
+                    fin.put("done", done);
+                    fin.put("total", total > 0 ? total : done);
+                    notifyListeners("updateProgress", fin);
+
+                    if (total > 0 && done != total) throw new IOException("Download incompleto (" + done + " de " + total + " bytes).");
+                    if (apk.length() < 1000000) throw new IOException("Arquivo baixado pequeno demais (" + apk.length() + " bytes).");
+                    PackageInfo pi = ctx.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+                    if (pi == null) throw new IOException("O arquivo baixado não é um APK válido.");
+                    if (!ctx.getPackageName().equals(pi.packageName)) throw new IOException("O APK é de outro aplicativo (" + pi.packageName + ").");
+
+                    Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".updates", apk);
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(uri, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(i);
+                    JSObject o = new JSObject();
+                    o.put("status", "installing");
+                    call.resolve(o);
+                } catch (Exception e) {
+                    call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+                }
+            }
+        }).start();
+    }
+}
+"""
+open(JDIR + '/NextPdfPlugin.java', 'w', encoding='utf-8').write(PLUGIN_JAVA.replace('PKGNAME', PKG))
+
+mf = APP + '/src/main/AndroidManifest.xml'
+m = open(mf, encoding='utf-8').read()
+if 'REQUEST_INSTALL_PACKAGES' not in m:
+    m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>')
+if 'UpdateFileProvider' not in m:
+    prov = ('        <provider\n            android:name=".UpdateFileProvider"\n'
+            '            android:authorities="${applicationId}.updates"\n'
+            '            android:exported="false"\n            android:grantUriPermissions="true">\n'
+            '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/nn_update_paths" />\n'
+            '        </provider>\n    </application>')
+    m = m.replace('</application>', prov)
+open(mf, 'w', encoding='utf-8').write(m)
+print('ok: update nativo')
