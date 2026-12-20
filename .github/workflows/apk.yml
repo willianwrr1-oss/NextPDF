@@ -27,6 +27,19 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      - name: Carimbar versão (fonte única, www/js/version.js)
+        id: ver
+        run: python3 tools/stamp_build.py
+
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - name: Criar projeto Android
         run: |
           npx cap add android
@@ -37,15 +50,25 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          for i in 1 2 3 4; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "Tentativa $i falhou; aguardando para tentar de novo"
+            sleep $((i * 30))
+          done
+          exit 1
 
       - name: Preparar arquivo
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk dist/NextPDF.apk
           ls -la dist
-          echo "### NextPDF gerado" >> $GITHUB_STEP_SUMMARY
-          echo "Baixe em **Releases** o arquivo \`NextPDF.apk\`." >> $GITHUB_STEP_SUMMARY
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          SHA=$($BT/apksigner verify --print-certs dist/NextPDF.apk | grep "SHA-256" | head -1)
+          echo "### NextPDF ${{ steps.ver.outputs.name }} gerado" >> $GITHUB_STEP_SUMMARY
+          echo "- versionCode: ${{ steps.ver.outputs.code }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Tag: ${{ steps.ver.outputs.tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Assinatura: $SHA" >> $GITHUB_STEP_SUMMARY
+          echo "Baixe em Releases o arquivo NextPDF.apk." >> $GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
         with:
@@ -55,6 +78,8 @@ jobs:
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: NextPDF build ${{ github.run_number }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: NextPDF ${{ steps.ver.outputs.name }}
+          body_path: release-notes.md
+          make_latest: true
           files: dist/NextPDF.apk
