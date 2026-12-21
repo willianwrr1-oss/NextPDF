@@ -28,3 +28,9 @@ Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versi
 - A primeira instalação com este recurso é manual (APK baixado pelo navegador). Depois, o app baixa e abre o instalador sozinho.
 - **Nunca troque** `signing/nextpdf.jks` nem o `applicationId`: o Android recusaria a atualização por cima.
 - O resumo de cada execução do Actions mostra o SHA-256 da assinatura; compare entre builds se alguma atualização falhar.
+
+### Revisão 1.1.1
+- `updateInstall` agora recusa downloads simultâneos e apaga o APK se ele for inválido ou de outro pacote.
+- `updateCleanup` roda toda vez que o app abre e esvazia `cache/update/` (o Android não deixa apagar durante a instalação).
+- Como conferir após o build: Update → "Versão instalada", Atualizar agora, ver a barra, confirmar a instalação, abrir o app e conferir que `cache/update/` ficou vazia.
+- A Pasta Segura é uma cópia separada do app: atualizar nas duas.

@@ -1,5 +1,14 @@
 window.NEXTPDF_VERSIONS = [
   {
+    "v": "1.1.1",
+    "date": "21/12/2026",
+    "notes": [
+      "Update em segundo plano revisado: bloqueia dois downloads ao mesmo tempo e apaga o APK baixado se ele for inválido ou de outro app.",
+      "O arquivo baixado é apagado automaticamente na próxima vez que o app abre.",
+      "Se a versão instalada for antiga demais para atualizar sozinha, o app explica e oferece o botão Baixar pelo navegador."
+    ]
+  },
+  {
     "v": "1.1.0",
     "date": "20/12/2026",
     "notes": [

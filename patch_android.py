@@ -100,6 +100,8 @@ import java.net.URL;
 @CapacitorPlugin(name = "NextPdf")
 public class NextPdfPlugin extends Plugin {
 
+    private static volatile boolean downloading = false;
+
     @PluginMethod
     public void getInfo(PluginCall call) {
         try {
@@ -135,6 +137,7 @@ public class NextPdfPlugin extends Plugin {
         final String url = call.getString("url");
         if (url == null || !url.startsWith("https://")) { call.reject("Endereço de download inválido (precisa ser https)."); return; }
         final Context ctx = getContext();
+        if (downloading) { call.reject("Já existe um download em andamento."); return; }
         if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
             Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -144,13 +147,15 @@ public class NextPdfPlugin extends Plugin {
             call.resolve(o);
             return;
         }
+        downloading = true;
         new Thread(new Runnable() {
             @Override public void run() {
+                File apk = null;
                 try {
                     File dir = new File(ctx.getCacheDir(), "update");
                     if (!dir.exists()) dir.mkdirs();
-                    File apk = new File(dir, "NextPDF.apk");
-                    if (apk.exists()) apk.delete();
+                    clearDir(dir);
+                    apk = new File(dir, "NextPDF.apk");
 
                     HttpURLConnection c = null;
                     String cur = url;
@@ -217,10 +222,31 @@ public class NextPdfPlugin extends Plugin {
                     o.put("status", "installing");
                     call.resolve(o);
                 } catch (Exception e) {
+                    if (apk != null && apk.exists()) apk.delete();
                     call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+                } finally {
+                    downloading = false;
                 }
             }
         }).start();
+    }
+
+    private static int clearDir(File dir) {
+        int n = 0;
+        File[] fs = dir.listFiles();
+        if (fs != null) for (File f : fs) { if (f.delete()) n++; }
+        return n;
+    }
+
+    /** Apaga o APK baixado (chamado a cada abertura do app). O Android não deixa apagar durante a instalação. */
+    @PluginMethod
+    public void updateCleanup(PluginCall call) {
+        JSObject o = new JSObject();
+        if (downloading) { o.put("removed", 0); o.put("busy", true); call.resolve(o); return; }
+        File dir = new File(getContext().getCacheDir(), "update");
+        o.put("removed", dir.exists() ? clearDir(dir) : 0);
+        o.put("busy", false);
+        call.resolve(o);
     }
 }
 """

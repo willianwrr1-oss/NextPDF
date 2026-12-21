@@ -106,7 +106,7 @@ function openUpdate() {
           card.append(btns);
         }
         if (msg && msg.text) { card.append(h('div', { class: 'upd-err' }, ic('triangle-alert'), msg.text)); if (msg.browser) card.append(h('button', { class: 'btn block', onclick: () => updOpenLink(f.url) }, ic('external-link'), 'Baixar pelo navegador')); }
-        card.append(h('p', { class: 'hint' }, 'Nada é baixado nem instalado sem você tocar em “Atualizar agora”. O Android sempre pede uma confirmação final. Se o app instalado for anterior à versão 1.1.0, a primeira atualização precisa ser feita manualmente (APK baixado pelo navegador).'));
+        card.append(h('p', { class: 'hint' }, 'Nada é baixado nem instalado sem você tocar em “Atualizar agora”. O Android sempre pede uma confirmação final. Se o app instalado for anterior à versão 1.1.1, a primeira atualização precisa ser feita manualmente (APK baixado pelo navegador). Se você usa o app também na Pasta Segura, ele é uma cópia separada: atualize nas duas.'));
         body.append(card);
       } else if (f && c.last) {
         body.append(h('div', { class: 'upd-ok' }, ic('circle-check'), 'Você está na versão mais recente.'));
@@ -129,7 +129,8 @@ function openUpdate() {
 async function updInstall(f, setProg, setMsg) {
   const np = updNP();
   if (UPD.sim || !f.url) { setMsg({ text: UPD.sim ? 'Simulação: nenhum arquivo é baixado.' : 'A Release não tem arquivo .apk.', browser: false }); return; }
-  if (!updNative() || !np || !np.updateInstall) { updOpenLink(f.url); return; }
+  if (!updNative()) { updOpenLink(f.url); return; }
+  if (!np || !np.updateInstall) { setMsg({ text: 'Esta versão instalada é antiga e não tem o código de atualização em segundo plano. Instale o APK uma vez de forma manual (botão abaixo); depois as atualizações passam a ser dentro do app.', browser: true }); return; }
   let hdl = null;
   setProg({ pct: -1, txt: 'Iniciando download…' }); setMsg(null);
   try {
@@ -144,11 +145,16 @@ async function updInstall(f, setProg, setMsg) {
     else setMsg({ text: 'Instalador do Android aberto. Confirme a instalação para concluir.', browser: false });
   } catch (e) {
     setProg(null);
-    setMsg({ text: 'Falha no download interno: ' + ((e && e.message) || e), browser: true });
+    const em = String((e && e.message) || e);
+    setMsg({ text: /not implemented|does not have an implementation|UNIMPLEMENTED/i.test(em)
+      ? 'Esta versão instalada é antiga e não tem o código de atualização em segundo plano. Instale o APK uma vez de forma manual; depois as atualizações passam a ser dentro do app.'
+      : 'Falha no download interno: ' + em, browser: true });
   } finally { if (hdl && hdl.remove) hdl.remove(); }
 }
 
 function updInit() {
+  /* apaga o APK baixado em atualização anterior (o Android não deixa apagar durante a instalação) */
+  const np = updNP(); if (updNative() && np && np.updateCleanup) np.updateCleanup().catch(() => { });
   updInstalled().then(() => { updBadge(); setTimeout(updAuto, 1500); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updAuto(); });
 }
