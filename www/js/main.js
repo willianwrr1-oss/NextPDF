@@ -45,7 +45,7 @@ const TABS = {
     tbBtn('download', 'Salvar PDF', exportAndSave), tbBtn('combine', 'Mesclar PDF', () => insertPagesFlow('pdf', S.pages.length - 1)),
     tbBtn('image', 'Imagem → página', () => insertPagesFlow('img', S.pages.length - 1)), tbBtn('droplets', 'Marca d’água', openWatermark),
     tbBtn('list-ordered', 'Cabeç./Numeração', openHeaderFooter), tbBtn('file-image', 'Página → imagem', openExportImage),
-    tbBtn('info', 'Propriedades', openProps), tbBtn('download-cloud', 'Update', openUpdate), tbBtn('sun-moon', 'Tema', cycleTheme), tbBtn('x-circle', 'Fechar', closeDoc)]
+    tbBtn('info', 'Propriedades', openProps), tbBtn('download-cloud', 'Update', openUpdate), tbBtn('sun-moon', 'Tema', cycleTheme), tbBtn('x-circle', 'Fechar aba', () => curTab && closeTab(curTab))]
 };
 function renderToolbar() {
   const tb = $('#toolbar'); tb.textContent = ''; tb.append(...TABS[S.tab]()); refreshIcons(); updateToolUi();
@@ -80,31 +80,26 @@ function updateOptbar() {
 $$('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 
 /* ===== Documento: fechar / abrir ===== */
-async function closeDoc() {
-  if (S.dirty && !(await confirmBox('Fechar documento', 'Há alterações não salvas. Deseja descartá-las?', 'Descartar'))) return;
-  S.sources.forEach(s => { try { s.doc.destroy(); } catch (e) { } });
-  S.sources.clear(); S.pages = []; S.assets = {}; S.sel = null; S.tool = null; thumbCache.clear(); search.cache.clear();
-  pagesEl.textContent = ''; closeSearch(); $('#editor').hidden = true; $('#home').hidden = false; $('#ctx').hidden = true;
-}
+function closeDoc() { showHome(); }   /* o botão ‹ volta ao início; as abas continuam abertas */
 async function guard(msg, fn) {
   try { await busy(msg, fn); } catch (e) { console.error(e); toast(e.message || 'Algo deu errado.', 5000); }
 }
 $('#hOpen').onclick = async () => {
   const [f] = await pickFiles('application/pdf,.pdf'); if (!f) return;
-  guard('Abrindo PDF…', async () => { const id = await addSource(f); await openDocument(await pageRecords(id), f.name); });
+  guard('Abrindo PDF…', () => openAsTab(async () => { const id = await addSource(f); return { pages: await pageRecords(id), name: f.name }; }, 'f:' + f.name + ':' + f.size));
 };
-$('#hBlank').onclick = () => openDocument([blankRecord()], 'novo-documento.pdf');
+$('#hBlank').onclick = () => guard('Criando…', () => openAsTab(async () => ({ pages: [blankRecord()], name: 'novo-documento.pdf' })));
 $('#hImages').onclick = async () => {
   const files = await pickFiles('image/*', true); if (!files.length) return;
-  guard('Carregando imagens…', async () => openDocument(await imagesToRecords(files), 'imagens.pdf'));
+  guard('Carregando imagens…', () => openAsTab(async () => ({ pages: await imagesToRecords(files), name: 'imagens.pdf' })));
 };
 $('#hMerge').onclick = async () => {
   const files = await pickFiles('application/pdf,.pdf', true); if (!files.length) return;
   if (files.length < 2) toast('Escolha dois ou mais PDFs para mesclar (você pode adicionar outros depois).');
-  guard('Mesclando…', async () => openDocument(await mergeFiles(files), 'mesclado.pdf'));
+  guard('Mesclando…', () => openAsTab(async () => ({ pages: await mergeFiles(files), name: 'mesclado.pdf' })));
 };
 $('#hSample').onclick = () => guard('Criando exemplo…', async () => {
-  const bytes = await makeSample(); const id = await addSourceBytes(bytes, 'documento-exemplo.pdf'); await openDocument(await pageRecords(id), 'documento-exemplo.pdf');
+  await openAsTab(async () => { const bytes = await makeSample(); const id = await addSourceBytes(bytes, 'documento-exemplo.pdf'); return { pages: await pageRecords(id), name: 'documento-exemplo.pdf' }; });
 });
 $('#homeTheme').onclick = cycleTheme;
 $('#bBack').onclick = closeDoc; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bSave').onclick = exportAndSave;
@@ -147,14 +142,13 @@ refreshIcons(); updateUndoUi();
 async function openExternalPdf(e) {
   if (!e) return;
   if (e.error) { toast(e.error, 5000); return; }
-  if (!$('#editor').hidden) { await closeDoc(); if (!$('#editor').hidden) return; }
   guard('Abrindo PDF…', async () => {
     const url = Capacitor.convertFileSrc(String(e.path).startsWith('file://') ? e.path : 'file://' + e.path);
     const r = await fetch(url);
     if (!r.ok) throw new Error('Não foi possível ler o PDF recebido (' + r.status + ').');
     const bytes = new Uint8Array(await r.arrayBuffer());
-    const id = await addSourceBytes(bytes, e.name || 'documento.pdf');
-    await openDocument(await pageRecords(id), e.name || 'documento.pdf');
+    const nm = e.name || 'documento.pdf', key = 'f:' + nm + ':' + bytes.length;
+    await openAsTab(async () => { const id = await addSourceBytes(bytes, nm); return { pages: await pageRecords(id), name: nm }; }, key);
   });
 }
 (function () {

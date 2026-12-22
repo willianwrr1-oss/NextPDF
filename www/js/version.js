@@ -1,5 +1,14 @@
 window.NEXTPDF_VERSIONS = [
   {
+    "v": "1.3.0",
+    "date": "22/12/2026",
+    "notes": [
+      "Vários PDFs abertos ao mesmo tempo, em abas na barra do topo. Ao abrir outro PDF com um já aberto, ele entra como nova aba.",
+      "Cada aba guarda suas alterações, desfazer, zoom e posição. Um ponto vermelho marca a aba com alterações não salvas, e fechar essa aba pergunta antes.",
+      "Limite de 8 abas. Se o mesmo PDF já estiver aberto, o app vai para a aba dele. O botão ‹ leva ao início sem fechar as abas."
+    ]
+  },
+  {
     "v": "1.2.0",
     "date": "22/12/2026",
     "notes": [

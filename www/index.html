@@ -27,6 +27,8 @@
         <button class="ib" id="homeTheme" aria-label="Tema"><i data-lucide="moon"></i></button>
       </div>
 
+      <div id="hTabs" hidden></div>
+
       <button class="cta" id="hOpen"><i data-lucide="folder-open"></i><span><b>Abrir PDF</b><small>Escolher um arquivo do aparelho</small></span></button>
 
       <div class="grid2">
@@ -61,6 +63,8 @@
       <button class="ib" id="bRedo" aria-label="Refazer"><i data-lucide="redo-2"></i></button>
       <button class="save" id="bSave"><i data-lucide="download"></i><span>Salvar</span></button>
     </header>
+
+    <div id="doctabs" role="tablist" aria-label="Documentos abertos"></div>
 
     <div id="searchbar" hidden>
       <i data-lucide="search"></i>
@@ -106,6 +110,7 @@
 <script src="js/pages.js"></script>
 <script src="js/version.js"></script>
 <script src="js/updater.js"></script>
+<script src="js/tabs.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

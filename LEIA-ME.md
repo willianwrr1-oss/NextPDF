@@ -39,3 +39,7 @@ Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versi
 - O app declara filtros para `application/pdf` (Abrir com e Compartilhar). O arquivo recebido é copiado para `cache/open/` e entregue ao visualizador.
 - Para definir como leitor padrão: abra um PDF por um gerenciador de arquivos, escolha NextPDF e toque em Sempre. Para trocar um padrão existente: Configurações → Apps → leitor atual → Abrir por padrão → Limpar padrões.
 - Atualizar por cima altera o manifesto; o Android costuma aplicar os novos filtros sem reinstalar do zero.
+
+### 1.3.0: abas
+- Vários PDFs abertos ao mesmo tempo, em abas na barra do topo. Qualquer PDF aberto com outro já aberto vira nova aba (inclusive os recebidos por Abrir com e Compartilhar).
+- Limite de 8 abas. O ponto vermelho marca alterações não salvas. O botão ‹ volta ao início sem fechar as abas.

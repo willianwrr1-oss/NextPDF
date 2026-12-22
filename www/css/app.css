@@ -258,3 +258,22 @@ body.has-upd .ubadge{display:grid}
 @keyframes ubi{0%{margin-left:-35%}100%{margin-left:100%}}
 .upd-prog small{display:block;margin-top:6px;color:var(--muted)}
 .hupd .ubadge{top:-8px;right:-10px}
+
+/* abas de documentos */
+#doctabs{display:flex;gap:3px;align-items:flex-end;padding:5px 6px 0;background:var(--viewer);overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);flex:none}
+#doctabs::-webkit-scrollbar{display:none}
+.dtab{display:flex;align-items:center;gap:6px;flex:0 0 auto;max-width:170px;min-width:86px;height:34px;padding:0 4px 0 11px;border-radius:9px 9px 0 0;color:var(--muted);font-size:12.5px;cursor:pointer;border-top:2px solid transparent}
+.dtab.on{background:var(--surface);color:var(--text);border-top-color:var(--accent);margin-bottom:-1px;padding-bottom:1px}
+.dtab .dn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd{flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent)}.dd[hidden]{display:none}
+.dx{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;color:inherit}
+.dx:hover{background:var(--surface2)}.dx svg{width:14px;height:14px}
+.dplus{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;color:var(--muted);margin-bottom:0}
+.dplus:hover{background:var(--surface2)}.dplus svg{width:18px;height:18px}
+#hTabs{margin:0 0 20px}#hTabs[hidden]{display:none}
+.htab{display:flex;align-items:center;gap:4px;padding:2px 4px 2px 0;border:1px solid var(--line);background:var(--surface);border-radius:12px;margin-bottom:6px}
+.htab.on{border-color:var(--accent)}
+.ht-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;text-align:left;font-size:13.5px}
+.ht-main span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ht-main svg{width:18px;height:18px;color:var(--accent);flex:none}
+@media (prefers-reduced-motion:no-preference){.dtab{transition:background .15s,color .15s}}
