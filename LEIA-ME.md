@@ -34,3 +34,8 @@ Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versi
 - `updateCleanup` roda toda vez que o app abre e esvazia `cache/update/` (o Android não deixa apagar durante a instalação).
 - Como conferir após o build: Update → "Versão instalada", Atualizar agora, ver a barra, confirmar a instalação, abrir o app e conferir que `cache/update/` ficou vazia.
 - A Pasta Segura é uma cópia separada do app: atualizar nas duas.
+
+### 1.2.0: abrir PDFs de fora
+- O app declara filtros para `application/pdf` (Abrir com e Compartilhar). O arquivo recebido é copiado para `cache/open/` e entregue ao visualizador.
+- Para definir como leitor padrão: abra um PDF por um gerenciador de arquivos, escolha NextPDF e toque em Sempre. Para trocar um padrão existente: Configurações → Apps → leitor atual → Abrir por padrão → Limpar padrões.
+- Atualizar por cima altera o manifesto; o Android costuma aplicar os novos filtros sem reinstalar do zero.

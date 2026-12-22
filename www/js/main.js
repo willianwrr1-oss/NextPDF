@@ -142,3 +142,22 @@ refreshIcons(); updateUndoUi();
   updInit();
   updInstalled().then(i => { const e = document.getElementById('hUpdV'); if (e) e.textContent = 'Versão instalada: ' + i.versionName; });
 })();
+
+/* PDF recebido de fora (Abrir com / Compartilhar), só no app Android */
+async function openExternalPdf(e) {
+  if (!e) return;
+  if (e.error) { toast(e.error, 5000); return; }
+  if (!$('#editor').hidden) { await closeDoc(); if (!$('#editor').hidden) return; }
+  guard('Abrindo PDF…', async () => {
+    const url = Capacitor.convertFileSrc(String(e.path).startsWith('file://') ? e.path : 'file://' + e.path);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Não foi possível ler o PDF recebido (' + r.status + ').');
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    const id = await addSourceBytes(bytes, e.name || 'documento.pdf');
+    await openDocument(await pageRecords(id), e.name || 'documento.pdf');
+  });
+}
+(function () {
+  const np = updNP();
+  if (updNative() && np && np.addListener) np.addListener('pdfOpened', openExternalPdf);
+})();

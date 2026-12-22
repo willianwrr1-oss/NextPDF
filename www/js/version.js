@@ -1,5 +1,13 @@
 window.NEXTPDF_VERSIONS = [
   {
+    "v": "1.2.0",
+    "date": "22/12/2026",
+    "notes": [
+      "O NextPDF agora aparece em Abrir com e em Compartilhar para arquivos PDF, e pode ser definido como leitor padrão do Android.",
+      "PDFs abertos de fora entram direto no visualizador; se houver documento com alterações, o app pergunta antes de trocar."
+    ]
+  },
+  {
     "v": "1.1.1",
     "date": "21/12/2026",
     "notes": [

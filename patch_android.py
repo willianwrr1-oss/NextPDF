@@ -75,11 +75,14 @@ open(JDIR + '/MainActivity.java', 'w', encoding='utf-8').write(MAIN_JAVA.replace
 
 PLUGIN_JAVA = r"""package PKGNAME;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 
 import androidx.core.content.FileProvider;
@@ -94,6 +97,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -101,6 +105,68 @@ import java.net.URL;
 public class NextPdfPlugin extends Plugin {
 
     private static volatile boolean downloading = false;
+
+    /* ===== PDF recebido de fora (Abrir com / Compartilhar) ===== */
+    @Override
+    public void load() {
+        if (getActivity() != null) handleIntent(getActivity().getIntent());
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(final Intent intent) {
+        if (intent == null || intent.getBooleanExtra("nextpdf_done", false)) return;
+        String action = intent.getAction();
+        Uri u = null;
+        if (Intent.ACTION_VIEW.equals(action)) u = intent.getData();
+        else if (Intent.ACTION_SEND.equals(action)) u = (Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u == null) return;
+        intent.putExtra("nextpdf_done", true);
+        final Uri uri = u;
+        final Context ctx = getContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                JSObject o = new JSObject();
+                try {
+                    String name = "documento.pdf";
+                    Cursor c = null;
+                    try {
+                        c = ctx.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+                        if (c != null && c.moveToFirst()) { String n = c.getString(0); if (n != null && n.length() > 0) name = n; }
+                    } catch (Exception ignore) { } finally { if (c != null) c.close(); }
+                    if (!name.toLowerCase().endsWith(".pdf")) name = name + ".pdf";
+
+                    File dir = new File(ctx.getCacheDir(), "open");
+                    if (!dir.exists()) dir.mkdirs();
+                    clearDir(dir);
+                    File out = new File(dir, "documento.pdf");
+                    InputStream in = ctx.getContentResolver().openInputStream(uri);
+                    if (in == null) throw new IOException("Não foi possível abrir o arquivo recebido.");
+                    OutputStream os = new FileOutputStream(out);
+                    byte[] buf = new byte[65536];
+                    int r;
+                    while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
+                    os.close();
+                    in.close();
+                    if (out.length() < 8) throw new IOException("O arquivo recebido está vazio.");
+                    byte[] head = new byte[1024];
+                    java.io.FileInputStream fi = new java.io.FileInputStream(out);
+                    int hn = fi.read(head);
+                    fi.close();
+                    if (!new String(head, 0, Math.max(hn, 0), "ISO-8859-1").contains("%PDF")) throw new IOException("O arquivo recebido não é um PDF.");
+                    o.put("path", out.getAbsolutePath());
+                    o.put("name", name);
+                } catch (Exception e) {
+                    o.put("error", e.getMessage() == null ? e.toString() : e.getMessage());
+                }
+                notifyListeners("pdfOpened", o, true);
+            }
+        }).start();
+    }
 
     @PluginMethod
     public void getInfo(PluginCall call) {
@@ -263,5 +329,18 @@ if 'UpdateFileProvider' not in m:
             '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/nn_update_paths" />\n'
             '        </provider>\n    </application>')
     m = m.replace('</application>', prov)
+if 'application/pdf' not in m:
+    flt = ('            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n'
+           '                <category android:name="android.intent.category.DEFAULT" />\n'
+           '                <category android:name="android.intent.category.BROWSABLE" />\n'
+           '                <data android:scheme="content" />\n                <data android:scheme="file" />\n'
+           '                <data android:mimeType="application/pdf" />\n            </intent-filter>\n'
+           '            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n'
+           '                <category android:name="android.intent.category.DEFAULT" />\n'
+           '                <data android:mimeType="application/pdf" />\n            </intent-filter>\n'
+           '            <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n'
+           '                <category android:name="android.intent.category.DEFAULT" />\n'
+           '                <data android:mimeType="application/pdf" />\n            </intent-filter>\n        </activity>')
+    m = m.replace('</activity>', flt, 1)
 open(mf, 'w', encoding='utf-8').write(m)
-print('ok: update nativo')
+print('ok: update nativo e abrir PDF de fora')
