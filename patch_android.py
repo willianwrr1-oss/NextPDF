@@ -38,6 +38,8 @@ sign = ('    signingConfigs {\n        release {\n            storeFile file("ne
         '            storePassword "nextpdf2026"\n            keyAlias "nextpdf"\n            keyPassword "nextpdf2026"\n        }\n    }\n')
 b = b.replace('android {\n', 'android {\n' + sign, 1)
 b = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', b, count=1)
+if 'androidx.activity:activity' not in b:   # botão voltar e escolha da pasta ao salvar
+    b = b.replace('dependencies {\n', 'dependencies {\n    implementation "androidx.activity:activity:$androidxActivityVersion"\n', 1)
 open(g, 'w', encoding='utf-8').write(b)
 print('ok: versionCode', vcode, 'versionName', vname)
 
@@ -75,6 +77,7 @@ open(JDIR + '/MainActivity.java', 'w', encoding='utf-8').write(MAIN_JAVA.replace
 
 PLUGIN_JAVA = r"""package PKGNAME;
 
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -84,13 +87,18 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.view.WindowManager;
 
 import androidx.core.content.FileProvider;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResult;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
@@ -109,7 +117,92 @@ public class NextPdfPlugin extends Plugin {
     /* ===== PDF recebido de fora (Abrir com / Compartilhar) ===== */
     @Override
     public void load() {
-        if (getActivity() != null) handleIntent(getActivity().getIntent());
+        if (getActivity() == null) return;
+        handleIntent(getActivity().getIntent());
+        /* botão ou gesto de voltar: quem decide é o app (fecha janela, solta a ferramenta, volta ao início) */
+        getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (hasListeners("backButton")) notifyListeners("backButton", new JSObject());
+                else getActivity().moveTaskToBack(true);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void exitApp(PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { @Override public void run() { getActivity().moveTaskToBack(true); } });
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
+        call.resolve();
+    }
+
+    /* ===== Salvar no aparelho: o usuário escolhe pasta e nome; só copia arquivos do cache do próprio app ===== */
+    private File cacheFile(String path) throws IOException {
+        if (path == null) throw new IOException("Arquivo não informado.");
+        File f = new File(path.startsWith("file:") ? Uri.parse(path).getPath() : path).getCanonicalFile();
+        if (!f.getPath().startsWith(getContext().getCacheDir().getCanonicalPath() + File.separator) || !f.isFile()) throw new IOException("Arquivo temporário não encontrado.");
+        return f;
+    }
+
+    @PluginMethod
+    public void saveAs(PluginCall call) {
+        try {
+            cacheFile(call.getString("path"));
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(call.getString("mime", "application/pdf"));
+            i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "documento.pdf"));
+            startActivityForResult(call, i, "saveAsResult");
+        } catch (Exception e) {
+            call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void saveAsResult(final PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        final Uri uri = result.getResultCode() == Activity.RESULT_OK && result.getData() != null ? result.getData().getData() : null;
+        if (uri == null) { JSObject o = new JSObject(); o.put("saved", false); call.resolve(o); return; }
+        final Context ctx = getContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    InputStream in = new java.io.FileInputStream(cacheFile(call.getString("path")));
+                    OutputStream os = ctx.getContentResolver().openOutputStream(uri);
+                    if (os == null) { in.close(); throw new IOException("Não foi possível gravar na pasta escolhida."); }
+                    byte[] buf = new byte[65536];
+                    int r;
+                    while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
+                    os.close();
+                    in.close();
+                    JSObject o = new JSObject();
+                    o.put("saved", true);
+                    o.put("name", displayName(ctx, uri, call.getString("name", "documento.pdf")));
+                    call.resolve(o);
+                } catch (Exception e) {
+                    call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+                }
+            }
+        }).start();
+    }
+
+    private static String displayName(Context ctx, Uri uri, String def) {
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) { String n = c.getString(0); if (n != null && n.length() > 0) return n; }
+        } catch (Exception ignore) { } finally { if (c != null) c.close(); }
+        return def;
     }
 
     @Override
@@ -132,18 +225,15 @@ public class NextPdfPlugin extends Plugin {
             @Override public void run() {
                 JSObject o = new JSObject();
                 try {
-                    String name = "documento.pdf";
-                    Cursor c = null;
-                    try {
-                        c = ctx.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
-                        if (c != null && c.moveToFirst()) { String n = c.getString(0); if (n != null && n.length() > 0) name = n; }
-                    } catch (Exception ignore) { } finally { if (c != null) c.close(); }
+                    String name = displayName(ctx, uri, "documento.pdf");
                     if (!name.toLowerCase().endsWith(".pdf")) name = name + ".pdf";
 
                     File dir = new File(ctx.getCacheDir(), "open");
                     if (!dir.exists()) dir.mkdirs();
-                    clearDir(dir);
-                    File out = new File(dir, "documento.pdf");
+                    /* nome próprio por arquivo: dois PDFs recebidos em seguida não se sobrescrevem */
+                    File[] old = dir.listFiles();
+                    if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 600000L) f.delete();
+                    File out = new File(dir, "recebido-" + System.nanoTime() + ".pdf");
                     InputStream in = ctx.getContentResolver().openInputStream(uri);
                     if (in == null) throw new IOException("Não foi possível abrir o arquivo recebido.");
                     OutputStream os = new FileOutputStream(out);
@@ -178,6 +268,8 @@ public class NextPdfPlugin extends Plugin {
             o.put("versionCode", vc);
             o.put("versionName", pi.versionName);
             o.put("packageName", c.getPackageName());
+            o.put("firstInstallTime", pi.firstInstallTime);
+            o.put("lastUpdateTime", pi.lastUpdateTime);
             call.resolve(o);
         } catch (Exception e) {
             call.reject("Não foi possível ler a versão instalada: " + e.getMessage());
@@ -187,9 +279,9 @@ public class NextPdfPlugin extends Plugin {
     @PluginMethod
     public void openUrl(PluginCall call) {
         String u = call.getString("url");
-        if (u == null || !u.startsWith("https://")) { call.reject("Endereço inválido."); return; }
+        if (u == null || !(u.startsWith("https://") || u.startsWith("mailto:"))) { call.reject("Endereço inválido."); return; }
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+            Intent i = new Intent(u.startsWith("mailto:") ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, Uri.parse(u));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(i);
             call.resolve();

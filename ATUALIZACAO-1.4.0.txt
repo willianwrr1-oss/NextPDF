@@ -1,0 +1,45 @@
+NextPDF 1.4.0 (30/12/2026)
+Configurações, abertura no último arquivo e edição precisa
+
+O que mudou:
+- Tela Configurações (engrenagem no início e menu Mais): abertura do app, leitura, edição, salvar, privacidade, Update e dados do desenvolvedor.
+- O app pode abrir na tela inicial, no último arquivo ou em todas as abas. Arquivos recentes no início, com recuperação de alterações não salvas.
+- Edição precisa: alças em todos os lados, giro, guias de alinhamento, medidas durante o arraste e painel Ajustar com posição, tamanho e setas.
+- Editar texto do PDF pega a linha inteira, reconhece fonte, negrito, cor e largura das letras, e o original não reaparece ao mover.
+- Salvar no aparelho escolhendo a pasta, abertura de PDFs com senha e botão voltar do Android dentro do app.
+- Correções: anotações não somem mais da tela ao trocar de aba ou inserir e excluir páginas; marca d'água e cabeçalho agora contam como alteração não salva; PDFs criptografados não saem mais em branco; o texto salvo tem a mesma medida da tela.
+
+Arquivos novos:
+- www/js/store.js
+- www/js/settings.js
+- www/js/precise.js
+- www/vendor/fonts/liberation-mono-regular.woff2
+- www/vendor/fonts/liberation-serif-bolditalic.woff2
+- www/vendor/fonts/liberation-sans-regular.woff2
+- www/vendor/fonts/liberation-serif-regular.woff2
+- www/vendor/fonts/liberation-mono-italic.woff2
+- www/vendor/fonts/liberation-sans-italic.woff2
+- www/vendor/fonts/liberation-sans-bolditalic.woff2
+- www/vendor/fonts/liberation-serif-bold.woff2
+- www/vendor/fonts/liberation-serif-italic.woff2
+- www/vendor/fonts/liberation-mono-bolditalic.woff2
+- www/vendor/fonts/liberation-mono-bold.woff2
+- www/vendor/fonts/liberation-sans-bold.woff2
+
+Arquivos alterados:
+- patch_android.py
+- LEIA-ME.md
+- www/index.html
+- www/css/app.css
+- www/js/core.js
+- www/js/export.js
+- www/js/tabs.js
+- www/js/updater.js
+- www/js/items.js
+- www/js/main.js
+- www/js/viewer.js
+- www/js/version.js
+- www/js/pages.js
+- www/vendor/fonts.css
+
+Envie ao GitHub mantendo as pastas. O build "Gerar APK" roda sozinho.

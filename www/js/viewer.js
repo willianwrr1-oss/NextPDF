@@ -36,16 +36,35 @@ async function addSource(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   return addSourceBytes(bytes, file.name || 'documento.pdf');
 }
-async function addSourceBytes(bytes, name) {
-  const id = uid();
-  let doc;
-  try { doc = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise; }
-  catch (e) {
-    if (e && e.name === 'PasswordException') throw new Error('Este PDF é protegido por senha. Nesta versão ainda não é possível abri-lo.');
-    throw new Error('Não foi possível abrir este arquivo. Ele é mesmo um PDF?');
-  }
-  S.sources.set(id, { id, name, bytes, doc });
+async function addSourceBytes(bytes, name, id = uid()) {
+  const doc = await openPdf(bytes, name);
+  let perms = null; try { perms = await doc.getPermissions(); } catch (e) { }
+  const enc = hasEncrypt(bytes);
+  S.sources.set(id, { id, name, bytes, doc, enc, locked: !!(perms && !perms.includes(8) && !perms.includes(32)) });
   return id;
+}
+/** Abre com o pdf.js, pedindo a senha quando o arquivo exigir. */
+async function openPdf(bytes, name) {
+  const task = pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false });
+  let gaveUp = false;
+  task.onPassword = async (update, reason) => {
+    const b = $('#busy'), was = b.hidden; b.hidden = true;
+    const v = await askText(reason === 2 ? 'Senha incorreta' : 'PDF protegido por senha', { label: 'Senha de “' + name + '”', type: 'password', ok: 'Abrir' });
+    b.hidden = was;
+    if (v === null) { gaveUp = true; task.destroy(); } else update(v);
+  };
+  try { return await task.promise; }
+  catch (e) { throw new Error(gaveUp ? 'Abertura cancelada: o PDF pede senha.' : 'Não foi possível abrir este arquivo. Ele é mesmo um PDF?'); }
+}
+/** O arquivo tem criptografia? Procura /Encrypt no trailer. */
+function hasEncrypt(bytes) {
+  const pat = [47, 69, 110, 99, 114, 121, 112, 116];   // "/Encrypt"
+  outer: for (let i = bytes.length - pat.length; i >= 0; i--) {
+    if (bytes[i] !== 47) continue;
+    for (let k = 1; k < pat.length; k++) if (bytes[i + k] !== pat[k]) continue outer;
+    if (bytes[i + pat.length] !== 77) return true;     // 77 = "M" de /EncryptMetadata
+  }
+  return false;
 }
 async function pageRecords(srcId, indices) {
   const src = S.sources.get(srcId); const out = [];
@@ -59,19 +78,23 @@ async function pageRecords(srcId, indices) {
 }
 function blankRecord(w = 595.28, h = 841.89) { return { uid: uid(), src: null, idx: 0, r0: 0, u: 0, bw: w, bh: h, items: [], blank: true }; }
 
-async function openDocument(pageList, name) {
+async function openDocument(pageList, name, st = null) {
   S.pages = pageList; S.name = name || 'documento.pdf';
   S.undo = []; S.redo = []; S.sel = null; S.tool = null; S.form = {}; S.formTouched = {}; S.wm = null;
   S.hf = HF0(); S.meta = {};
-  S.dirty = false; updateUndoUi();
+  S.dirty = false;
+  if (st) { S.form = st.form || {}; S.formTouched = st.formTouched || {}; S.wm = st.wm || null; S.hf = st.hf || HF0(); S.dirty = !!st.dirty; S.assets = st.assets || S.assets; }
+  updateUndoUi();
   $('#home').hidden = true; $('#editor').hidden = false;
   $('#docName').textContent = S.name;
-  buildViewer(); setTab('view'); loadMeta();
-  await new Promise(r => requestAnimationFrame(r)); fitWidth();
+  buildViewer(); setTab('view');
+  if (st && st.meta) S.meta = st.meta; else loadMeta();
+  await new Promise(r => requestAnimationFrame(r)); initialZoom();
+  if (st && st.page) scrollToPage(st.page, false);
 }
 async function loadMeta() {
-  const first = S.pages.find(p => p.src); if (!first) return;
-  try { const m = await S.sources.get(first.src).doc.getMetadata(); const i = m.info || {};
+  const first = S.pages.find(p => p.src), srcs = S.sources; if (!first) return;
+  try { const m = await srcs.get(first.src).doc.getMetadata(); const i = m.info || {}; if (S.sources !== srcs) return;
     S.meta = { title: i.Title || '', author: i.Author || '', subject: i.Subject || '', keywords: i.Keywords || '' }; } catch (e) { }
 }
 
@@ -84,18 +107,19 @@ function buildViewer() {
   const keep = viewer.scrollTop;
   io.disconnect(); rq.length = 0; pagesEl.textContent = '';
   S.pages.forEach(pg => pagesEl.append(makePageEl(pg)));
+  markSelected();
   viewer.scrollTop = keep;
   updateBadge(); updateInfo(); applyToolClass();
 }
 function makePageEl(pg) {
-  const d = h('div', { class: 'pg', 'data-uid': pg.uid }, h('canvas'), h('div', { class: 'hlg' }), h('div', { class: 'tl' }), h('div', { class: 'fm' }), h('div', { class: 'ov' }));
-  sizePage(pg, d); renderOverlay(pg); io.observe(d);
+  const d = h('div', { class: 'pg', 'data-uid': pg.uid }, h('canvas'), h('div', { class: 'cvl' }), h('div', { class: 'hlg' }), h('div', { class: 'tl' }), h('div', { class: 'fm' }), h('div', { class: 'ov' }));
+  sizePage(pg, d); renderOverlay(pg, d); io.observe(d);
   return d;
 }
 function sizePage(pg, d) {
   const [w, h2] = viewDims(pg), z = S.zoom;
   d.style.width = w * z + 'px'; d.style.height = h2 * z + 'px';
-  for (const c of ['.tl', '.ov', '.fm']) {
+  for (const c of ['.tl', '.ov', '.fm', '.cvl']) {
     const e = $(c, d); e.style.width = w + 'px'; e.style.height = h2 + 'px'; e.style.transform = `scale(${z})`;
   }
 }
@@ -158,7 +182,7 @@ function setZoom(z, focus) {
   const r = z / S.zoom, vr = viewer.getBoundingClientRect();
   const fx = focus ? focus.x - vr.left : viewer.clientWidth / 2, fy = focus ? focus.y - vr.top : viewer.clientHeight / 2;
   const sl = viewer.scrollLeft, st = viewer.scrollTop;
-  S.zoom = z;
+  S.zoom = z; pagesEl.style.setProperty('--iz', 1 / z);
   $$('.pg', pagesEl).forEach(d => sizePage(pageByUid(d.dataset.uid), d));
   viewer.scrollLeft = (sl + fx) * r - fx; viewer.scrollTop = (st + fy) * r - fy;
   clearTimeout(zt); zt = setTimeout(() => $$('.pg', pagesEl).forEach(d => d._vis && scheduleRender(d)), 160);
@@ -170,11 +194,22 @@ function fitWidth() {
   const avail = viewer.clientWidth - (innerWidth > 900 ? 40 : 24);
   setZoom(clamp(avail / maxW, .4, innerWidth > 900 ? 1.6 : 3));
 }
+function fitPage() {
+  const pg = curPage(); if (!pg) return; const [w, hh] = viewDims(pg), i = currentIndex();
+  setZoom(Math.min((viewer.clientWidth - 24) / w, (viewer.clientHeight - 24) / hh)); scrollToPage(i, false);
+}
+function initialZoom() { if (CFG.zoom === 'page') fitPage(); else if (CFG.zoom === '100') setZoom(96 / 72); else fitWidth(); }
+/* girar o aparelho ou redimensionar: refaz o ajuste à largura e mantém a página */
+let _vw = 0;
+new ResizeObserver(() => {
+  const w = viewer.clientWidth; if (!w || !_vw || Math.abs(w - _vw) < 2) { _vw = w || _vw; return; }
+  _vw = w; if (S.pages.length && !$('#editor').hidden && CFG.zoom !== '100') { const i = currentIndex(); fitWidth(); scrollToPage(i, false); }
+}).observe(viewer);
 // pinça com dois dedos e Ctrl+roda
 (function pinch() {
   let d0 = 0, z0 = 1;
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  viewer.addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = S.zoom; } }, { passive: true });
+  viewer.addEventListener('touchstart', e => { if (e.touches.length === 2) { cancelGesture(); d0 = dist(e.touches); z0 = S.zoom; } }, { passive: true });
   viewer.addEventListener('touchmove', e => {
     if (e.touches.length === 2 && d0) {
       e.preventDefault();
@@ -200,7 +235,7 @@ function scrollToPage(i, smooth = true) {
   viewer.scrollTo({ top: d.offsetTop - 12, behavior: smooth ? 'smooth' : 'auto' });
 }
 let sraf = 0;
-viewer.addEventListener('scroll', () => { if (sraf) return; sraf = requestAnimationFrame(() => { sraf = 0; updateBadge(); }); }, { passive: true });
+viewer.addEventListener('scroll', () => { if (sraf) return; sraf = requestAnimationFrame(() => { sraf = 0; updateBadge(); if (S.sel && !gesture) placeCtx(); }); }, { passive: true });
 $('#pagebadge').addEventListener('click', async () => {
   const v = await askText('Ir para a página', { label: `1 a ${S.pages.length}`, type: 'number', value: String(currentIndex() + 1), ok: 'Ir' });
   if (v) scrollToPage(parseInt(v, 10) - 1);
@@ -220,7 +255,7 @@ function applyState(str) {
 
 /* ===== Busca ===== */
 const fold = s => s.split('').map(c => c.normalize('NFD')[0].toLowerCase()).join('');
-const search = { q: '', hits: [], cur: -1, cache: new Map() };
+const search = { q: '', hits: [], cur: -1, cache: new Map(), run: 0 };
 async function pageText(pg) {
   const key = pg.src + ':' + pg.idx; if (search.cache.has(key)) return search.cache.get(key);
   const page = await S.sources.get(pg.src).doc.getPage(pg.idx + 1);
@@ -230,13 +265,17 @@ async function pageText(pg) {
   const val = { text: fold(text), offs }; search.cache.set(key, val); return val;
 }
 async function runSearch(q) {
+  const run = ++search.run, pages = S.pages, srcs = S.sources;   // uma busca nova (ou troca de aba) cancela a anterior
   search.q = q.trim(); search.hits = []; search.cur = -1;
   $$('.tl span.hit,.tl span.cur').forEach(s => s.classList.remove('hit', 'cur'));
   if (search.q.length < 1) { $('#qCount').textContent = ''; return; }
   const f = fold(search.q);
-  for (let i = 0; i < S.pages.length; i++) {
-    const pg = S.pages[i]; if (!pg.src) continue;
-    const { text, offs } = await pageText(pg);
+  $('#qCount').textContent = '…';
+  for (const pg of pages) {
+    if (!pg.src) continue;
+    let r; try { r = await pageText(pg); } catch (e) { if (run !== search.run) return; continue; }
+    if (run !== search.run || srcs !== S.sources) return;
+    const { text, offs } = r;
     let p = 0;
     while ((p = text.indexOf(f, p)) !== -1) {
       const items = offs.filter(o => o[0] < p + f.length && o[1] > p).map(o => o[2]);
@@ -285,7 +324,7 @@ async function openOutline() {
   if (!out || !out.length) return toast('Este PDF não possui marcadores.');
   openSheet('Índice', b => {
     const build = (items) => h('ul', { class: 'ol' }, items.map(o => h('li', {},
-      h('button', { onclick: async () => { await gotoDest(src, o.dest); $('#sheet-root').textContent = ''; } }, o.title || '(sem título)'),
+      h('button', { onclick: async () => { await gotoDest(src, o.dest); closeSheets(); } }, o.title || '(sem título)'),
       o.items && o.items.length ? build(o.items) : null)));
     b.append(build(out));
   });
@@ -316,20 +355,20 @@ async function buildForms(d, pg, page) {
       el = a.multiLine ? h('textarea', { class: 'f' }) : h('input', { class: 'f', type: 'text' });
       if (a.maxLen) el.maxLength = a.maxLen;
       if (!(name in vals)) vals[name] = a.fieldValue || '';
-      el.value = vals[name]; el.addEventListener('input', () => { vals[name] = el.value; S.dirty = true; S.formTouched[pg.src] = true; });
+      el.value = vals[name]; el.addEventListener('input', () => { vals[name] = el.value; markDirty(); S.formTouched[pg.src] = true; });
       el.style.fontSize = Math.max(8, Math.min(14, r.h * .7)) + 'px';
     } else if (a.fieldType === 'Btn' && a.checkBox) {
       el = h('input', { class: 'f', type: 'checkbox' });
       if (!(name in vals)) vals[name] = !!a.fieldValue && a.fieldValue !== 'Off';
-      el.checked = !!vals[name]; el.addEventListener('change', () => { vals[name] = el.checked; S.dirty = true; S.formTouched[pg.src] = true; });
+      el.checked = !!vals[name]; el.addEventListener('change', () => { vals[name] = el.checked; markDirty(); S.formTouched[pg.src] = true; });
     } else if (a.fieldType === 'Btn' && a.radioButton) {
       el = h('input', { class: 'f', type: 'radio', name: pg.uid + name });
       if (!(name in vals)) vals[name] = a.fieldValue && a.fieldValue !== 'Off' ? a.fieldValue : '';
-      el.checked = vals[name] === a.buttonValue; el.addEventListener('change', () => { if (el.checked) { vals[name] = a.buttonValue; S.dirty = true; S.formTouched[pg.src] = true; } });
+      el.checked = vals[name] === a.buttonValue; el.addEventListener('change', () => { if (el.checked) { vals[name] = a.buttonValue; markDirty(); S.formTouched[pg.src] = true; } });
     } else if (a.fieldType === 'Ch') {
       el = h('select', { class: 'f' }, (a.options || []).map(o => h('option', { value: o.exportValue }, o.displayValue)));
       if (!(name in vals)) vals[name] = Array.isArray(a.fieldValue) ? a.fieldValue[0] : (a.fieldValue || '');
-      el.value = vals[name]; el.addEventListener('change', () => { vals[name] = el.value; S.dirty = true; S.formTouched[pg.src] = true; });
+      el.value = vals[name]; el.addEventListener('change', () => { vals[name] = el.value; markDirty(); S.formTouched[pg.src] = true; });
     } else continue;
     Object.assign(el.style, { position: 'absolute', ...pos });
     fm.append(el);

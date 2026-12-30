@@ -24,7 +24,7 @@
           <h1>NextPDF</h1>
           <p>Ver, assinar, editar e organizar PDFs</p>
         </div>
-        <button class="ib" id="homeTheme" aria-label="Tema"><i data-lucide="moon"></i></button>
+        <button class="ib relw" id="hCfg" aria-label="Configurações"><i data-lucide="settings"></i><span class="ubadge">!</span></button>
       </div>
 
       <div id="hTabs" hidden></div>
@@ -38,7 +38,7 @@
         <button class="card" id="hSample"><i data-lucide="sparkles"></i><b>Documento de exemplo</b><small>Para testar tudo</small></button>
       </div>
 
-      <button class="hupd" id="hUpdate"><span class="relw"><i data-lucide="download-cloud"></i><span class="ubadge">!</span></span><span><b>Update</b><small id="hUpdV">Verificar versão nova</small></span></button>
+      <div id="hRecents" hidden></div>
 
       <h2>Recursos</h2>
       <ul class="feat">
@@ -78,9 +78,11 @@
     <div class="vwrap">
       <div id="viewer"><div id="pages"></div></div>
       <button id="pagebadge">1 / 1</button>
+      <div id="measure" hidden></div>
       <div id="ctx" hidden></div>
     </div>
 
+    <div id="precise" hidden></div>
     <div id="optbar" hidden></div>
     <div id="toolbar"></div>
     <nav id="tabs">
@@ -105,12 +107,15 @@
 <script src="js/core.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/items.js"></script>
+<script src="js/precise.js"></script>
 <script src="js/sign.js"></script>
 <script src="js/export.js"></script>
 <script src="js/pages.js"></script>
 <script src="js/version.js"></script>
 <script src="js/updater.js"></script>
+<script src="js/store.js"></script>
 <script src="js/tabs.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

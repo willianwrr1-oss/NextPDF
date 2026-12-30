@@ -28,6 +28,22 @@ function refreshIcons() { try { lucide.createIcons(); } catch (e) { /* sem ícon
 const PALETTE = ['#111111', '#e5322d', '#f59e0b', '#16a34a', '#2563eb', '#7c3aed', '#ffffff'];
 const HL_PALETTE = ['#ffe14d', '#7ee787', '#6fd3ff', '#ff9ecb', '#ffb86b'];
 
+/* ===== Preferências (tela Configurações) ===== */
+const CFG_KEY = 'nextpdf.cfg';
+const CFG_DEF = {
+  start: 'home',            // home | last | tabs
+  splash: true, recents: true,
+  zoom: 'width',            // width | page | 100
+  night: false, awake: false,
+  snap: true, unit: 'mm', outline: true, remember: true,
+  font: 'Helvetica', fs: 14,
+  save: 'ask',              // ask | device | share
+  suffix: '_editado', author: '', redact: false,
+  tools: null
+};
+const CFG = (() => { try { return Object.assign({}, CFG_DEF, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) { return Object.assign({}, CFG_DEF); } })();
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch (e) { } }
+
 /* ===== Estado ===== */
 const S = {
   sources: new Map(),   // id -> {id,name,bytes,doc}
@@ -41,8 +57,12 @@ const S = {
   wm: null,             // marca d'água
   hf: null,
   meta: {},
-  night: false, theme: 'auto', tab: 'view'
+  night: CFG.night, theme: 'auto', tab: 'view',
+  rev: 0                // cresce a cada alteração do documento
 };
+if (CFG.remember && CFG.tools) Object.assign(S, CFG.tools); else S.fs = CFG.fs;
+/** Marca o documento como alterado (ponto na aba + gravação automática). */
+function markDirty() { S.dirty = true; S.rev++; }
 
 const HF0 = () => ({ header: '', hAlign: 'center', footer: '', fAlign: 'center', num: 'none', nPos: 'right', size: 10 });
 S.hf = HF0();
@@ -61,10 +81,12 @@ async function busy(msg, fn) {
 }
 
 /* ===== Sheets ===== */
+const sheets = [];   // janelas abertas, da mais antiga à mais recente
 function openSheet(title, build, opts = {}) {
-  const back = h('div', { class: 'sheet-back' });
+  const back = h('div', { class: 'sheet-back' + (opts.dock ? ' dock' : '') });
   const panel = h('div', { class: 'sheet' + (opts.full ? ' full' : '') });
-  const close = () => { back.remove(); opts.onclose && opts.onclose(); };
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; const i = sheets.indexOf(api); if (i >= 0) sheets.splice(i, 1); back.remove(); opts.onclose && opts.onclose(); };
   const head = h('div', { class: 'sheet-h' }, h('b', {}, title),
     h('button', { class: 'ib', 'aria-label': 'Fechar', onclick: close }, ic('x')));
   const body = h('div', { class: 'sheet-b' });
@@ -72,10 +94,12 @@ function openSheet(title, build, opts = {}) {
   back.addEventListener('click', e => { if (e.target === back && !opts.sticky) close(); });
   $('#sheet-root').append(back);
   const api = { close, body, panel, head, back };
+  sheets.push(api);
   build(body, close, api);
   refreshIcons();
   return api;
 }
+function closeSheets() { [...sheets].reverse().forEach(s => s.close()); }
 function sheetFooter(api, ...btns) {
   const f = h('div', { class: 'sheet-f' }, ...btns);
   api.panel.append(f); return f;
@@ -131,14 +155,21 @@ async function saveFile(name, data, mime) {
       /* outros erros: cai no download comum */
     }
   }
-  /* Android (Capacitor): grava em cache e abre o menu de compartilhar (Salvar em Arquivos, Drive, WhatsApp…) */
+  /* Android: grava o arquivo em cache e, conforme a preferência, salva numa pasta ou abre o compartilhar */
   const CP = window.Capacitor && window.Capacitor.Plugins;
   if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && CP && CP.Filesystem && CP.Share) {
     try {
-      const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
-      const w = await CP.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
-      await CP.Share.share({ title: name, files: [w.uri], dialogTitle: 'Salvar ou enviar ' + name });
-      toast('Arquivo pronto: ' + name);
+      const np = CP.NextPdf, canDev = !!(np && np.saveAs);
+      const how = !canDev ? 'share' : CFG.save === 'ask' ? await askSaveMode(name) : CFG.save;
+      if (!how) return false;
+      const path = 'saida/' + name, uri = await busy('Preparando arquivo…', () => writeCache(CP.Filesystem, path, blob));
+      if (how === 'device') {
+        const r = await np.saveAs({ path: uri, name, mime: blob.type || mime || 'application/pdf' });
+        if (!r || !r.saved) return false;
+        toast('Arquivo salvo: ' + (r.name || name)); return true;
+      }
+      await CP.Share.share({ title: name, files: [uri], dialogTitle: 'Enviar ' + name });
+      toast('Arquivo enviado: ' + name);
       return true;
     } catch (e) {
       if (e && /cancel/i.test(String(e.message || e))) return false;
@@ -150,6 +181,30 @@ async function saveFile(name, data, mime) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
   toast('Arquivo gerado: ' + name);
   return true;
+}
+
+/** Grava um Blob no cache em blocos (não estoura a memória com PDFs grandes). */
+async function writeCache(FS, path, blob) {
+  const STEP = 3 * 262144; let uri = '';   // múltiplo de 3: cada bloco é um base64 completo
+  const b64 = part => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(part); });
+  for (let p = 0; p === 0 || p < blob.size; p += STEP) {
+    const data = await b64(blob.slice(p, p + STEP));
+    if (p === 0) uri = (await FS.writeFile({ path, data, directory: 'CACHE', recursive: true })).uri;
+    else await FS.appendFile({ path, data, directory: 'CACHE' });
+  }
+  return uri;
+}
+function askSaveMode(name) {
+  return new Promise(res => {
+    let v = null;
+    openSheet('Salvar', (b, close) => {
+      const go = m => () => { v = m; close(); };
+      b.append(h('p', { class: 'hint', style: { margin: '0 0 8px' } }, name), h('div', { class: 'list' },
+        h('button', { class: 'li', onclick: go('device') }, ic('folder-down'), h('span', {}, 'Salvar no aparelho', h('small', {}, 'Você escolhe a pasta e o nome'))),
+        h('button', { class: 'li', onclick: go('share') }, ic('share-2'), h('span', {}, 'Compartilhar', h('small', {}, 'WhatsApp, e-mail, Drive e outros')))),
+        h('p', { class: 'hint' }, 'Para não perguntar toda vez, defina o padrão em Configurações.'));
+    }, { onclose: () => res(v) });
+  });
 }
 
 /* ===== Popover de cor ===== */
@@ -185,33 +240,36 @@ function cycleTheme() {
 const snap = () => JSON.stringify(S.pages);
 function pushUndo(pre) {
   S.undo.push(pre); if (S.undo.length > 60) S.undo.shift();
-  S.redo.length = 0; S.dirty = true; updateUndoUi();
+  S.redo.length = 0; markDirty(); updateUndoUi();
 }
 function updateUndoUi() {
   const u = $('#bUndo'), r = $('#bRedo'); if (u) u.disabled = !S.undo.length; if (r) r.disabled = !S.redo.length;
 }
 function undo() {
   if (!S.undo.length) return;
-  S.redo.push(snap()); applyState(S.undo.pop()); updateUndoUi();
+  S.redo.push(snap()); applyState(S.undo.pop()); markDirty(); updateUndoUi();
 }
 function redo() {
   if (!S.redo.length) return;
-  S.undo.push(snap()); applyState(S.redo.pop()); updateUndoUi();
+  S.undo.push(snap()); applyState(S.redo.pop()); markDirty(); updateUndoUi();
 }
 /** Executa uma mudança registrando um ponto de desfazer. */
 function mutate(fn) { const pre = snap(); fn(); pushUndo(pre); }
 
 /* ===== Texto: fontes e quebra de linha (compartilhado entre tela e exportação) ===== */
 const FONTS = {
-  Helvetica: { css: 'Helvetica, Arial, "Liberation Sans", sans-serif', a: .905, d: .212 },
-  Times: { css: '"Times New Roman", Times, "Liberation Serif", serif', a: .891, d: .216 },
-  Courier: { css: '"Courier New", Courier, "Liberation Mono", monospace', a: .833, d: .300 }
+  Helvetica: { css: '"NN Sans", Helvetica, Arial, "Liberation Sans", sans-serif', a: .905, d: .212 },
+  Times: { css: '"NN Serif", "Times New Roman", Times, "Liberation Serif", serif', a: .891, d: .216 },
+  Courier: { css: '"NN Mono", "Courier New", Courier, "Liberation Mono", monospace', a: .833, d: .300 }
 };
 const LH = 1.2, PAD = 2;
+/* As fontes NN têm as mesmas medidas das fontes padrão do PDF: o que aparece na tela é o que sai no arquivo. */
+const fontsReady = Promise.all(['Sans', 'Serif', 'Mono'].flatMap(f => ['', 'bold ', 'italic ', 'italic bold '].map(s => document.fonts.load(s + '12px "NN ' + f + '"').catch(() => { }))));
 const _mctx = document.createElement('canvas').getContext('2d');
+try { _mctx.fontKerning = 'none'; } catch (e) { }
 function measure(str, it) {
   _mctx.font = `${it.i ? 'italic ' : ''}${it.b ? 'bold ' : ''}${it.s}px ${FONTS[it.f || 'Helvetica'].css}`;
-  return _mctx.measureText(str).width;
+  return _mctx.measureText(str).width * (it.hs || 1);
 }
 function layoutText(it) {
   const maxW = it.w - PAD * 2; const out = [];
@@ -237,6 +295,17 @@ function layoutText(it) {
   it.h = out.length * it.s * LH + PAD * 2;
   return it;
 }
+/** Refaz as linhas do texto mantendo parado o canto superior esquerdo, mesmo com o texto girado. */
+function relayout(it) {
+  if (!it.rot) return layoutText(it);
+  const tl = localPt(it, -.5, -.5); layoutText(it);
+  const [dx, dy] = rotVec(it.w / 2, it.h / 2, it.rot);
+  it.x = tl[0] + dx - it.w / 2; it.y = tl[1] + dy - it.h / 2; return it;
+}
+/* Giro em graus, sentido horário, em torno do centro do item (espaço base, y para baixo) */
+function rotVec(dx, dy, deg) { const a = (deg || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [dx * c - dy * s, dx * s + dy * c]; }
+/** Ponto do item em coordenadas da página; fx e fy vão de -0.5 a 0.5. */
+function localPt(it, fx, fy) { const [dx, dy] = rotVec(fx * it.w, fy * it.h, it.rot); return [it.x + it.w / 2 + dx, it.y + it.h / 2 + dy]; }
 function baselineOffset(it) { const f = FONTS[it.f || 'Helvetica']; return PAD + (LH - (f.a + f.d)) / 2 * it.s + f.a * it.s; }
 const WIN_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const inWinAnsi = ch => { const c = ch.codePointAt(0); return c < 256 || WIN_EXTRA.includes(ch); };

@@ -45,7 +45,7 @@ const TABS = {
     tbBtn('download', 'Salvar PDF', exportAndSave), tbBtn('combine', 'Mesclar PDF', () => insertPagesFlow('pdf', S.pages.length - 1)),
     tbBtn('image', 'Imagem → página', () => insertPagesFlow('img', S.pages.length - 1)), tbBtn('droplets', 'Marca d’água', openWatermark),
     tbBtn('list-ordered', 'Cabeç./Numeração', openHeaderFooter), tbBtn('file-image', 'Página → imagem', openExportImage),
-    tbBtn('info', 'Propriedades', openProps), tbBtn('download-cloud', 'Update', openUpdate), tbBtn('sun-moon', 'Tema', cycleTheme), tbBtn('x-circle', 'Fechar aba', () => curTab && closeTab(curTab))]
+    tbBtn('info', 'Propriedades', openProps), tbBtn('settings', 'Configurações', openSettings), tbBtn('x-circle', 'Fechar aba', () => curTab && closeTab(curTab))]
 };
 function renderToolbar() {
   const tb = $('#toolbar'); tb.textContent = ''; tb.append(...TABS[S.tab]()); refreshIcons(); updateToolUi();
@@ -74,6 +74,7 @@ function updateOptbar() {
       h('span', { class: 'opt-lbl' }, S.fs + ' pt'),
       h('button', { class: 'chip', onclick: () => { const i = FS_STEPS.findIndex(v => v > S.fs); S.fs = FS_STEPS[i < 0 ? FS_STEPS.length - 1 : i]; updateOptbar(); } }, 'A+'));
   }
+  if (CFG.remember) { CFG.tools = { color: S.color, hlColor: S.hlColor, lw: S.lw, fs: S.fs, textColor: S.textColor }; saveCfg(); }
   if (HINTS[t]) o.append(h('span', { class: 'opt-lbl', style: { whiteSpace: 'nowrap' } }, HINTS[t]));
   o.hidden = !o.children.length;
 }
@@ -101,7 +102,7 @@ $('#hMerge').onclick = async () => {
 $('#hSample').onclick = () => guard('Criando exemplo…', async () => {
   await openAsTab(async () => { const bytes = await makeSample(); const id = await addSourceBytes(bytes, 'documento-exemplo.pdf'); return { pages: await pageRecords(id), name: 'documento-exemplo.pdf' }; });
 });
-$('#homeTheme').onclick = cycleTheme;
+$('#hCfg').onclick = openSettings;
 $('#bBack').onclick = closeDoc; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bSave').onclick = exportAndSave;
 
 /* ===== Atalhos de teclado ===== */
@@ -116,9 +117,8 @@ document.addEventListener('keydown', e => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { e.preventDefault(); delSel(); }
   else if (e.key === 'Escape') { if (S.tool) setTool(S.tool); else deselect(); }
   else if (S.sel && e.key.startsWith('Arrow')) {
-    const s = getSel(); if (!s) return; e.preventDefault(); const st = e.shiftKey ? 10 : 1;
-    const dv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]; const [bx, by] = v2bVec(s.pg, ...dv);
-    const pre = snap(); applyDrag(s.it, JSON.parse(JSON.stringify(s.it)), 'move', bx, by); pushUndo(pre); rebuildItem(s.pg, s.it);
+    e.preventDefault(); const st = e.shiftKey ? 10 : 1;
+    nudge(...{ ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]);
   }
 });
 
@@ -128,14 +128,12 @@ applyTheme(); matchMedia('(prefers-color-scheme: dark)').addEventListener('chang
 refreshIcons(); updateUndoUi();
 
 /* abertura animada */
-(function(){const sp=document.getElementById('splash');if(!sp)return;let done=0;const end=()=>{if(done)return;done=1;sp.classList.add('out');setTimeout(()=>sp.remove(),500)};setTimeout(end,3500);sp.addEventListener('click',end)})();
+(function(){const sp=document.getElementById('splash');if(!sp)return;let done=0;if(!CFG.splash){sp.remove();return}const end=()=>{if(done)return;done=1;sp.classList.add('out');setTimeout(()=>sp.remove(),500)};setTimeout(end,3500);sp.addEventListener('click',end)})();
 
-/* Update: botão da tela inicial, selo no menu Mais e verificação automática */
+/* Update: selo na engrenagem e no menu Mais; verificação automática */
 (function () {
-  const b = document.getElementById('hUpdate'); if (b) b.onclick = openUpdate;
   const t = document.querySelector('#tabs [data-tab=more]'); if (t) t.append(h('span', { class: 'ubadge' }, '!'));
   updInit();
-  updInstalled().then(i => { const e = document.getElementById('hUpdV'); if (e) e.textContent = 'Versão instalada: ' + i.versionName; });
 })();
 
 /* PDF recebido de fora (Abrir com / Compartilhar), só no app Android */
@@ -151,7 +149,28 @@ async function openExternalPdf(e) {
     await openAsTab(async () => { const id = await addSourceBytes(bytes, nm); return { pages: await pageRecords(id), name: nm }; }, key);
   });
 }
-(function () {
-  const np = updNP();
-  if (updNative() && np && np.addListener) np.addListener('pdfOpened', openExternalPdf);
+
+/* Botão voltar do Android: fecha o que estiver aberto por cima, depois volta ao início, depois sai */
+function goBack() {
+  if (!$('#busy').hidden) return;
+  if ($('#pop-root').children.length) { $('#pop-root').textContent = ''; return; }
+  if (sheets.length) { sheets[sheets.length - 1].close(); return; }
+  if (!$('#editor').hidden) {
+    if (gesture) return cancelGesture();
+    if (preciseOpen) return togglePrecise();
+    if (!$('#searchbar').hidden) return closeSearch();
+    if (S.tool) return setTool(S.tool);
+    if (S.sel) return deselect();
+    return showHome();
+  }
+  const np = updNP(); if (np && np.exitApp) np.exitApp();
+}
+
+/* Abertura: tela inicial, último arquivo ou todas as abas; só depois entram os PDFs recebidos de fora */
+(async function start() {
+  const np = updNP(), nat = updNative() && np && np.addListener;
+  if (nat) np.addListener('backButton', goBack);
+  try { const CP = Capacitor.Plugins; if (nat && CP.Filesystem) CP.Filesystem.rmdir({ path: 'saida', directory: 'CACHE', recursive: true }).catch(() => { }); } catch (e) { }
+  try { await restoreSession(); } catch (e) { console.warn('sessão', e); }
+  if (nat) np.addListener('pdfOpened', openExternalPdf);
 })();

@@ -8,3 +8,16 @@
 @font-face{font-family:'Mr Dafoe';font-weight:400;font-style:normal;font-display:swap;src:url(fonts/mr-dafoe-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Sacramento';font-weight:400;font-style:normal;font-display:swap;src:url(fonts/sacramento-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Allura';font-weight:400;font-style:normal;font-display:swap;src:url(fonts/allura-latin-400-normal.woff2) format('woff2')}
+/* Liberation (licença SIL OFL 1.1): mesmas medidas de Helvetica, Times e Courier, as fontes padrão do PDF */
+@font-face{font-family:'NN Sans';font-weight:400;font-style:normal;font-display:block;src:url(fonts/liberation-sans-regular.woff2) format('woff2')}
+@font-face{font-family:'NN Sans';font-weight:700;font-style:normal;font-display:block;src:url(fonts/liberation-sans-bold.woff2) format('woff2')}
+@font-face{font-family:'NN Sans';font-weight:400;font-style:italic;font-display:block;src:url(fonts/liberation-sans-italic.woff2) format('woff2')}
+@font-face{font-family:'NN Sans';font-weight:700;font-style:italic;font-display:block;src:url(fonts/liberation-sans-bolditalic.woff2) format('woff2')}
+@font-face{font-family:'NN Serif';font-weight:400;font-style:normal;font-display:block;src:url(fonts/liberation-serif-regular.woff2) format('woff2')}
+@font-face{font-family:'NN Serif';font-weight:700;font-style:normal;font-display:block;src:url(fonts/liberation-serif-bold.woff2) format('woff2')}
+@font-face{font-family:'NN Serif';font-weight:400;font-style:italic;font-display:block;src:url(fonts/liberation-serif-italic.woff2) format('woff2')}
+@font-face{font-family:'NN Serif';font-weight:700;font-style:italic;font-display:block;src:url(fonts/liberation-serif-bolditalic.woff2) format('woff2')}
+@font-face{font-family:'NN Mono';font-weight:400;font-style:normal;font-display:block;src:url(fonts/liberation-mono-regular.woff2) format('woff2')}
+@font-face{font-family:'NN Mono';font-weight:700;font-style:normal;font-display:block;src:url(fonts/liberation-mono-bold.woff2) format('woff2')}
+@font-face{font-family:'NN Mono';font-weight:400;font-style:italic;font-display:block;src:url(fonts/liberation-mono-italic.woff2) format('woff2')}
+@font-face{font-family:'NN Mono';font-weight:700;font-style:italic;font-display:block;src:url(fonts/liberation-mono-bolditalic.woff2) format('woff2')}

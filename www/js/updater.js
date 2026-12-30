@@ -17,10 +17,11 @@ async function updInstalled() {
   let info = { versionName: top, versionCode: 0, native: false };
   const np = updNP();
   if (updNative() && np && np.getInfo) {
-    try { const r = await np.getInfo(); info = { versionName: r.versionName, versionCode: +r.versionCode, native: true }; } catch (e) { }
+    try { const r = await np.getInfo(); info = { versionName: r.versionName, versionCode: +r.versionCode, native: true, installed: +r.firstInstallTime || 0, updated: +r.lastUpdateTime || 0 }; } catch (e) { }
   } else {
     try { const r = await fetch('build-info.json', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); info.versionName = j.versionName; info.versionCode = +j.versionCode; } } catch (e) { }
   }
+  if (!info.buildDate) try { const r = await fetch('build-info.json', { cache: 'no-store' }); if (r.ok) info.buildDate = (await r.json()).buildDate; } catch (e) { }
   return (UPD.info = info);
 }
 function updNew() { const f = UPD.cfg.found; return !!(f && UPD.info && f.vc > UPD.info.versionCode); }
@@ -86,7 +87,7 @@ function openUpdate() {
       const info = await updInstalled(); const c = UPD.cfg, f = c.found;
       body.textContent = '';
       body.append(h('div', { class: 'upd-card' },
-        h('div', { class: 'upd-l' }, h('small', {}, 'Versão instalada'), h('b', {}, info.versionName + (info.versionCode ? '' : '')),
+        h('div', { class: 'upd-l' }, h('small', {}, 'Versão instalada'), h('b', {}, info.versionName),
           h('small', {}, 'Última verificação: ' + (c.last ? updFmtDate(c.last) : 'nunca'))),
         h('button', { class: 'btn', id: 'updChk', onclick: async ev => { const b = ev.currentTarget; b.disabled = true; b.textContent = 'Verificando…'; msg = null; const r = await updCheck(); if (!r.ok) msg = r.error; render(); } }, ic('refresh-cw'), 'Verificar agora')));
       if (c.err && !prog) body.append(h('div', { class: 'upd-err' }, ic('wifi-off'), c.err));

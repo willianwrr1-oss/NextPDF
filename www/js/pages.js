@@ -102,6 +102,7 @@ async function renderThumb(pg, box) {
     for (const it of pg.items) if (it.t === 'img') { try { const im = await loadImg(S.assets[it.a]); const [x, y] = b2v(pg, it.x, it.y); const sw = pg.u % 180;
       c.save(); const [cx, cy] = b2v(pg, it.x + it.w / 2, it.y + it.h / 2); c.translate(cx * k, cy * k); c.rotate(pg.u * Math.PI / 180); c.drawImage(im, -it.w * k / 2, -it.h * k / 2, it.w * k, it.h * k); c.restore(); } catch (e) { } }
   }
+  if (thumbCache.size > 200) thumbCache.delete(thumbCache.keys().next().value);
   thumbCache.set(key, cv);
 }
 function openOrganizer(initialUid) {
@@ -221,7 +222,7 @@ async function makeSample() {
 }
 
 /* ===== Ferramentas em janelas ===== */
-function refreshDecor() { S.pages.forEach(renderOverlay); }
+function refreshDecor() { S.pages.forEach(p => renderOverlay(p)); }
 function openWatermark() {
   const w = S.wm || { text: '', size: 90, opacity: .18, color: '#888888' };
   openSheet('Marca d’água', (b, close, api) => {
@@ -231,8 +232,8 @@ function openWatermark() {
     b.append(h('label', { class: 'fld' }, h('span', {}, 'Texto'), t), h('label', { class: 'fld' }, h('span', {}, 'Tamanho'), sz), h('label', { class: 'fld' }, h('span', {}, 'Opacidade'), op));
     const cs = h('div', { class: 'colors' }); const dc = () => { cs.textContent = ''; ['#888888', '#e5322d', '#2563eb', '#16a34a', '#000000'].forEach(c => cs.append(h('button', { class: 'swatch' + (c === col ? ' on' : ''), style: { background: c }, onclick: () => { col = c; dc(); } }))); }; dc();
     b.append(h('div', { class: 'fld' }, h('span', {}, 'Cor')), cs, h('p', { class: 'hint' }, 'Aplicada em todas as páginas, na diagonal.'));
-    sheetFooter(api, h('button', { class: 'btn danger', onclick: () => { S.wm = null; refreshDecor(); close(); } }, 'Remover'),
-      h('button', { class: 'btn primary', onclick: () => { S.wm = t.value.trim() ? { text: t.value.trim(), size: +sz.value, opacity: +op.value / 100, color: col } : null; refreshDecor(); close(); } }, 'Aplicar'));
+    sheetFooter(api, h('button', { class: 'btn danger', onclick: () => { if (S.wm) markDirty(); S.wm = null; refreshDecor(); close(); } }, 'Remover'),
+      h('button', { class: 'btn primary', onclick: () => { S.wm = t.value.trim() ? { text: t.value.trim(), size: +sz.value, opacity: +op.value / 100, color: col } : null; markDirty(); refreshDecor(); close(); } }, 'Aplicar'));
   });
 }
 function openHeaderFooter() {
@@ -250,7 +251,7 @@ function openHeaderFooter() {
       h('div', { class: 'row' }, h('label', { class: 'fld', style: { flex: 1 } }, h('span', {}, 'Numeração de páginas'), nf), h('label', { class: 'fld', style: { width: '120px' } }, h('span', {}, 'Posição'), np)),
       h('label', { class: 'fld', style: { width: '120px' } }, h('span', {}, 'Tamanho da fonte'), sz));
     sheetFooter(api, h('button', { class: 'btn', onclick: close }, 'Cancelar'), h('button', { class: 'btn primary', onclick: () => {
-      S.hf = { header: hd.value, hAlign: ha.value, footer: ft.value, fAlign: fa.value, num: nf.value, nPos: np.value, size: clamp(+sz.value || 10, 6, 20) }; refreshDecor(); close();
+      S.hf = { header: hd.value, hAlign: ha.value, footer: ft.value, fAlign: fa.value, num: nf.value, nPos: np.value, size: clamp(+sz.value || 10, 6, 20) }; markDirty(); refreshDecor(); close();
     } }, 'Aplicar'));
   });
 }
@@ -260,7 +261,7 @@ function openProps() {
     const f = (k, l) => { const i = h('input', { type: 'text', value: m[k] || '' }); i.oninput = () => { m[k] = i.value; }; return h('label', { class: 'fld' }, h('span', {}, l), i); };
     b.append(f('title', 'Título'), f('author', 'Autor'), f('subject', 'Assunto'), f('keywords', 'Palavras-chave (separadas por vírgula)'));
     b.append(h('p', { class: 'hint' }, `${S.pages.length} páginas · gerado por NextPDF`));
-    sheetFooter(api, h('button', { class: 'btn', onclick: close }, 'Cancelar'), h('button', { class: 'btn primary', onclick: () => { S.meta = m; close(); toast('Propriedades atualizadas.'); } }, 'Aplicar'));
+    sheetFooter(api, h('button', { class: 'btn', onclick: close }, 'Cancelar'), h('button', { class: 'btn primary', onclick: () => { S.meta = m; markDirty(); close(); toast('Propriedades atualizadas.'); } }, 'Aplicar'));
   });
 }
 async function openExtract() {

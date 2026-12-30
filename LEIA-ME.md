@@ -17,14 +17,14 @@ App de HTML/JS puro dentro do Capacitor 6. Funciona offline (pdf.js, pdf-lib, í
 - `.github/workflows/apk.yml` o build
 
 ## Salvar PDFs
-No Android, "Salvar" grava o arquivo em cache e abre o menu de compartilhar (Salvar em Arquivos, Drive, WhatsApp, e-mail…).
+No Android, "Salvar" grava o arquivo em cache e pergunta entre salvar numa pasta do aparelho ou compartilhar (o padrão muda em Configurações).
 
 Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versionName `1.0.<execução>`
 
 ## Update pelo GitHub (a partir da 1.1.0)
 - A versão vem de **uma única fonte**: o primeiro item de `www/js/version.js`. Para lançar: edite esse arquivo (nova versão no topo, com as novidades) e envie ao GitHub.
 - O workflow (`tools/stamp_build.py`) gera `versionCode` = minutos desde 1970 (sempre cresce), a tag `v<versão>-<versionCode>` e a Release com `NextPDF.apk` e as novidades.
-- No app: **Update** na tela inicial e em Mais. O repositório precisa ser **público** para o app ler a Release sem login.
+- No app: **Configurações → Update** (engrenagem no início ou menu Mais). O repositório precisa ser **público** para o app ler a Release sem login.
 - A primeira instalação com este recurso é manual (APK baixado pelo navegador). Depois, o app baixa e abre o instalador sozinho.
 - **Nunca troque** `signing/nextpdf.jks` nem o `applicationId`: o Android recusaria a atualização por cima.
 - O resumo de cada execução do Actions mostra o SHA-256 da assinatura; compare entre builds se alguma atualização falhar.
@@ -43,3 +43,9 @@ Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versi
 ### 1.3.0: abas
 - Vários PDFs abertos ao mesmo tempo, em abas na barra do topo. Qualquer PDF aberto com outro já aberto vira nova aba (inclusive os recebidos por Abrir com e Compartilhar).
 - Limite de 8 abas. O ponto vermelho marca alterações não salvas. O botão ‹ volta ao início sem fechar as abas.
+
+### 1.4.0: Configurações e edição precisa
+- Arquivos novos: `www/js/settings.js` (tela), `www/js/store.js` (recentes e sessão, IndexedDB), `www/js/precise.js` (gestos, guias, painel Ajustar, edição do texto do PDF) e `www/vendor/fonts/liberation-*.woff2` (mesmas medidas das fontes do PDF; licença SIL OFL).
+- `patch_android.py`: novos métodos `saveAs`, `keepAwake` e `exitApp`, evento `backButton`, datas de instalação em `getInfo` e a dependência `androidx.activity`.
+- Dados do desenvolvedor: constante `DEV` no início de `www/js/settings.js`.
+- Conferir no aparelho após o build: salvar numa pasta, botão voltar, "Atualizado em" na tela Sobre, manter a tela ligada e abrir no último arquivo.

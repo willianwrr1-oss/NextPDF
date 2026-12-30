@@ -5,7 +5,7 @@ const MARKUP = new Set(['hl', 'ul', 'st']);
 const BOX = new Set(['text', 'img', 'rect', 'ellipse']);
 
 function applyToolClass() {
-  pagesEl.className = (S.night ? 'night ' : '') + (S.tool ? 't-' + S.tool + ' ' : '') + (DRAW.has(S.tool) ? 'drawing' : '');
+  pagesEl.className = (S.night ? 'night ' : '') + (CFG.outline ? 'outl ' : '') + (S.tool ? 't-' + S.tool + ' ' : '') + (DRAW.has(S.tool) ? 'drawing' : '');
 }
 function setTool(t) {
   S.tool = (S.tool === t) ? null : t;
@@ -43,7 +43,7 @@ function decorate(pg, ov) {
 /* ===== Desenho dos itens ===== */
 function placeBox(pg, it, e) {
   const [cx, cy] = b2v(pg, it.x + it.w / 2, it.y + it.h / 2);
-  Object.assign(e.style, { position: 'absolute', width: it.w + 'px', height: it.h + 'px', left: (cx - it.w / 2) + 'px', top: (cy - it.h / 2) + 'px', transform: `rotate(${pg.u}deg)` });
+  Object.assign(e.style, { position: 'absolute', width: it.w + 'px', height: it.h + 'px', left: (cx - it.w / 2) + 'px', top: (cy - it.h / 2) + 'px', transform: `rotate(${pg.u + (it.rot || 0)}deg)` });
 }
 function strokesOf(it) {
   if (it.t === 'ink') return it.paths;
@@ -56,7 +56,7 @@ function strokesOf(it) {
   return [];
 }
 function pathD(pg, pts, smooth) {
-  const p = pts.map(([x, y]) => b2v(pg, x, y)); const f = n => n.toFixed(1);
+  const p = pts.map(([x, y]) => b2v(pg, x, y)); const f = n => n.toFixed(2);
   if (p.length === 1) return `M${f(p[0][0])} ${f(p[0][1])} l0.01 0`;
   let d = `M${f(p[0][0])} ${f(p[0][1])}`;
   if (!smooth || p.length < 3) { for (let i = 1; i < p.length; i++) d += ` L${f(p[i][0])} ${f(p[i][1])}`; return d; }
@@ -74,6 +74,7 @@ function drawItem(pg, it) {
     e = h('div', { class: 'it text' });
     const tx = h('div', { class: 'tx' }); tx.textContent = it.lines.join('\n');
     Object.assign(tx.style, { fontSize: it.s + 'px', fontFamily: FONTS[it.f || 'Helvetica'].css, color: it.c, fontWeight: it.b ? 700 : 400, fontStyle: it.i ? 'italic' : 'normal', textAlign: it.al || 'left' });
+    if (it.hs && it.hs !== 1) Object.assign(tx.style, { width: it.w / it.hs + 'px', paddingLeft: PAD / it.hs + 'px', paddingRight: PAD / it.hs + 'px', transform: `scaleX(${it.hs})`, transformOrigin: '0 0' });
     e.append(tx); e.style.background = it.bg || 'transparent'; placeBox(pg, it, e);
   } else if (it.t === 'img') {
     e = h('div', { class: 'it img' }, h('img', { src: S.assets[it.a], draggable: false, alt: '' })); placeBox(pg, it, e);
@@ -98,7 +99,7 @@ function drawItem(pg, it) {
     for (const st of strokesOf(it)) {
       const d = pathD(pg, st, it.t === 'ink' && !it.sharp);
       e.append(svgEl('path', { d, fill: 'none', stroke: it.c, 'stroke-width': it.lw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-      const hit = svgEl('path', { d, fill: 'none', stroke: 'transparent', 'stroke-width': Math.max(it.lw, 18), 'stroke-linecap': 'round', class: 'hitp' });
+      const hit = svgEl('path', { d, fill: 'none', stroke: 'transparent', 'stroke-width': Math.max(it.lw, 22 / S.zoom), 'stroke-linecap': 'round', class: 'hitp' });
       hit.style.pointerEvents = 'stroke'; hit.style.touchAction = 'none';
       hit.addEventListener('pointerdown', ev => itemDown(ev, pg, it));
       e.append(hit);
@@ -108,9 +109,19 @@ function drawItem(pg, it) {
   if (it.t !== 'hl' && it.t !== 'ink' && it.t !== 'line' && it.t !== 'arrow') e.addEventListener('pointerdown', ev => itemDown(ev, pg, it));
   return e;
 }
+/* fundo que cobre o texto original editado: fica preso ao lugar do original, mesmo que o texto novo seja movido */
+function renderCovers(pg, d = pageEl(pg)) {
+  if (!d) return;
+  const lay = $('.cvl', d); lay.textContent = '';
+  for (const it of pg.items) {
+    if (!it.cov) continue; const c = it.cov, [cx, cy] = b2v(pg, c.x + c.w / 2, c.y + c.h / 2), e = h('i');
+    Object.assign(e.style, { left: (cx - c.w / 2) + 'px', top: (cy - c.h / 2) + 'px', width: c.w + 'px', height: c.h + 'px', background: c.c, transform: `rotate(${pg.u + (c.rot || 0)}deg)` });
+    lay.append(e);
+  }
+}
 /* destaques ficam numa camada abaixo do texto, sem transform, para o "multiplicar" funcionar */
-function renderHlLayer(pg) {
-  const d = pageEl(pg); if (!d) return;
+function renderHlLayer(pg, d = pageEl(pg)) {
+  if (!d) return;
   const hg = $('.hlg', d); hg.textContent = ''; const [vw, vh] = viewDims(pg);
   for (const it of pg.items) {
     if (it.t !== 'hl') continue;
@@ -125,18 +136,20 @@ function renderHlLayer(pg) {
     }
   }
 }
-function renderOverlay(pg) {
-  const d = pageEl(pg); if (!d) return;
+/** d: elemento da página; durante a montagem ele ainda não está no documento, por isso vem por parâmetro. */
+function renderOverlay(pg, el) {
+  const d = el || pageEl(pg); if (!d) return;
   const ov = $('.ov', d); ov.textContent = '';
   decorate(pg, ov);
   for (const it of pg.items) ov.append(drawItem(pg, it));
-  renderHlLayer(pg); markSelected();
+  renderCovers(pg, d); renderHlLayer(pg, d); if (!el) markSelected();
 }
 function rebuildItem(pg, it) {
   const d = pageEl(pg); if (!d) return;
   const old = $$(`[data-id="${it.id}"]`, d)[0]; const n = drawItem(pg, it);
   if (old) old.replaceWith(n); else $('.ov', d).append(n);
   if (it.t === 'hl') renderHlLayer(pg);
+  if (it.cov) renderCovers(pg);
   markSelected();
 }
 
@@ -155,60 +168,21 @@ function markSelected() {
   const root = $$(`[data-id="${it.id}"]`, d)[0]; if (!root) return;
   if (BOX.has(it.t)) {
     root.classList.add('sel');
-    root.append(h('span', { class: 'hd br', onpointerdown: ev => itemDown(ev, pg, it, 'resize') }));
+    handlesFor(it).forEach(k => root.append(h('span', { class: 'hd h-' + k, onpointerdown: ev => itemDown(ev, pg, it, k) })));
   } else if (it.t === 'hl') {
     $$('.hlr', root).forEach(c => c.classList.add('sel'));
   } else {
     const pts = strokesOf(it).flat().map(([x, y]) => b2v(pg, x, y));
-    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), m = it.lw / 2 + 6;
-    root.append(svgEl('rect', { class: 'selb', x: Math.min(...xs) - m, y: Math.min(...ys) - m, width: Math.max(...xs) - Math.min(...xs) + 2 * m, height: Math.max(...ys) - Math.min(...ys) + 2 * m, fill: 'none', stroke: '#2563eb', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }));
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), m = it.lw / 2 + 6 / S.zoom;
+    root.append(svgEl('rect', { class: 'selb', x: Math.min(...xs) - m, y: Math.min(...ys) - m, width: Math.max(...xs) - Math.min(...xs) + 2 * m, height: Math.max(...ys) - Math.min(...ys) + 2 * m, fill: 'none', stroke: '#2563eb', 'stroke-width': 1.5 / S.zoom, 'stroke-dasharray': `${4 / S.zoom} ${3 / S.zoom}` }));
     if (it.t === 'line' || it.t === 'arrow') {
       [['p1', it.x1, it.y1], ['p2', it.x2, it.y2]].forEach(([mode, x, y]) => {
         const [vx, vy] = b2v(pg, x, y);
-        const c = svgEl('circle', { class: 'hdc', cx: vx, cy: vy, r: 9 });
+        const c = svgEl('circle', { class: 'hdc', cx: vx, cy: vy, r: 9 / S.zoom, 'stroke-width': 2.5 / S.zoom });
         c.addEventListener('pointerdown', ev => itemDown(ev, pg, it, mode)); root.append(c);
       });
     }
   }
-}
-
-/* ===== Arrastar / redimensionar ===== */
-function applyDrag(it, o, mode, bx, by) {
-  if (mode === 'move') {
-    if (BOX.has(it.t)) { it.x = o.x + bx; it.y = o.y + by; }
-    else if (it.t === 'ink') it.paths = o.paths.map(p => p.map(([x, y]) => [x + bx, y + by]));
-    else { it.x1 = o.x1 + bx; it.y1 = o.y1 + by; it.x2 = o.x2 + bx; it.y2 = o.y2 + by; }
-  } else if (mode === 'resize') {
-    if (it.t === 'text') { it.nw = false; it.w = Math.max(30, o.w + bx); layoutText(it); }
-    else if (it.t === 'img') { it.w = Math.max(24, o.w + bx); it.h = it.w * o.h / o.w; }
-    else { it.w = Math.max(6, o.w + bx); it.h = Math.max(6, o.h + by); }
-  } else if (mode === 'p1') { it.x1 = o.x1 + bx; it.y1 = o.y1 + by; }
-  else if (mode === 'p2') { it.x2 = o.x2 + bx; it.y2 = o.y2 + by; }
-}
-function itemDown(ev, pg, it, mode = 'move') {
-  if (DRAW.has(S.tool)) return;
-  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-  ev.stopPropagation(); ev.preventDefault();
-  const was = S.sel && S.sel.id === it.id;
-  if (!was) selectItem(pg, it);
-  if (it.t === 'hl') return;
-  const sx = ev.clientX, sy = ev.clientY, orig = JSON.parse(JSON.stringify(it)), pre = snap(); let moved = false;
-  try { pagesEl.setPointerCapture(ev.pointerId); } catch (e) { }
-  const mv = e2 => {
-    if (e2.pointerId !== ev.pointerId) return;
-    const dx = (e2.clientX - sx) / S.zoom, dy = (e2.clientY - sy) / S.zoom;
-    if (!moved && Math.hypot(dx, dy) < 4) return;
-    moved = true; const [bx, by] = v2bVec(pg, dx, dy);
-    applyDrag(it, orig, mode, bx, by); rebuildItem(pg, it);
-  };
-  const up = e2 => {
-    if (e2.pointerId !== ev.pointerId) return;
-    pagesEl.removeEventListener('pointermove', mv); pagesEl.removeEventListener('pointerup', up); pagesEl.removeEventListener('pointercancel', up);
-    try { pagesEl.releasePointerCapture(ev.pointerId); } catch (e) { }
-    if (moved) { pushUndo(pre); updateCtx(); }
-    else if (was && it.t === 'text' && mode === 'move') openTextEditor(pg, it);
-  };
-  pagesEl.addEventListener('pointermove', mv); pagesEl.addEventListener('pointerup', up); pagesEl.addEventListener('pointercancel', up);
 }
 
 /* ===== Criar itens desenhando ===== */
@@ -221,7 +195,9 @@ function startDraw(e, d) {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   e.preventDefault();
   try { pagesEl.setPointerCapture(e.pointerId); } catch (er) { }
-  const tool = S.tool, p0 = ptOf(e, d, pg); let cur = p0; const pts = [p0]; let tmp = null;
+  const tool = S.tool; let p0 = ptOf(e, d, pg); const snapper = tool === 'pen' ? null : makeSnapper(pg, null);
+  if (snapper) p0 = snapper.point(p0);
+  let cur = p0; const pts = [p0]; let tmp = null;
   const mk = () => {
     if (tool === 'pen') return { id: uid(), t: 'ink', paths: [pts.slice()], c: S.color, lw: S.lw };
     if (tool === 'line' || tool === 'arrow') return { id: uid(), t: tool, x1: p0[0], y1: p0[1], x2: cur[0], y2: cur[1], c: S.color, lw: S.lw };
@@ -232,20 +208,30 @@ function startDraw(e, d) {
   const render = () => { const it = mk(); const el = drawItem(pg, it); el.style.opacity = .85; el.classList.add('tmp'); if (tmp) tmp.replaceWith(el); else ov.append(el); tmp = el; return it; };
   const mv = e2 => {
     if (e2.pointerId !== e.pointerId) return;
+    if (tool === 'pen') {
+      /* todos os pontos que a tela leu, não só um por quadro */
+      const evs = e2.getCoalescedEvents ? e2.getCoalescedEvents() : [];
+      for (const q of evs.length ? evs : [e2]) { cur = ptOf(q, d, pg); const l = pts[pts.length - 1]; if (Math.hypot(cur[0] - l[0], cur[1] - l[1]) * S.zoom > 1.2) pts.push(cur); }
+      render(); return;
+    }
     cur = ptOf(e2, d, pg);
-    if (tool === 'pen') { const l = pts[pts.length - 1]; if (Math.hypot(cur[0] - l[0], cur[1] - l[1]) > 1.2) pts.push(cur); }
-    render();
+    if (tool === 'line' || tool === 'arrow') cur = snapAngle(p0, snapper.point(cur)); else cur = snapper.point(cur);
+    const it = render(); showGuides(pg, snapper.lines); showMeasure(pg, it, BOX.has(it.t) ? 'size' : 'line');
+  };
+  const end = () => {
+    pagesEl.removeEventListener('pointermove', mv); pagesEl.removeEventListener('pointerup', up); pagesEl.removeEventListener('pointercancel', up);
+    try { pagesEl.releasePointerCapture(e.pointerId); } catch (er) { }
+    if (tmp) tmp.remove(); clearGuides(); gesture = null;
   };
   const up = e2 => {
     if (e2.pointerId !== e.pointerId) return;
-    pagesEl.removeEventListener('pointermove', mv); pagesEl.removeEventListener('pointerup', up); pagesEl.removeEventListener('pointercancel', up);
-    try { pagesEl.releasePointerCapture(e.pointerId); } catch (er) { }
-    const it = mk(); if (tmp) tmp.remove();
-    const tiny = tool === 'pen' ? false : (BOX.has(it.t) ? (it.w < 5 && it.h < 5) : Math.hypot(it.x2 - it.x1, it.y2 - it.y1) < 5);
+    const it = mk(); end();
+    const tiny = tool === 'pen' ? false : (BOX.has(it.t) ? (it.w * S.zoom < 6 && it.h * S.zoom < 6) : Math.hypot(it.x2 - it.x1, it.y2 - it.y1) * S.zoom < 6);
     if (tiny || e2.type === 'pointercancel') return;
     const pre = snap(); pg.items.push(it); pushUndo(pre); renderOverlay(pg);
     if (tool !== 'pen') { setTool(null); selectItem(pg, it); }
   };
+  gesture = { cancel: end };
   pagesEl.addEventListener('pointermove', mv); pagesEl.addEventListener('pointerup', up); pagesEl.addEventListener('pointercancel', up);
 }
 
@@ -265,14 +251,14 @@ pagesEl.addEventListener('pointerup', e => {
   if (selTxt && MARKUP.has(S.tool)) return;
   const pg = pageByUid(ts.d.dataset.uid); if (!pg) return;
   if (S.tool === 'text') { addTextAt(pg, ts.d, e); return; }
-  if (S.tool === 'edittext') { const sp = ts.target.closest && ts.target.closest('.tl span'); if (sp) editSpan(sp, ts.d); else deselect(); return; }
+  if (S.tool === 'edittext') { const sp = (ts.target.closest && ts.target.closest('.tl span')) || nearestSpan(ts.d, e.clientX, e.clientY); if (sp) editSpan(sp, ts.d); else { deselect(); toast('Não há texto do PDF neste ponto.'); } return; }
   deselect();
 });
 pagesEl.addEventListener('pointercancel', () => { tapState = null; });
 
 /* ===== Adicionar / editar texto ===== */
 function newText(over) {
-  return layoutText({ id: uid(), t: 'text', x: 0, y: 0, w: 200, h: 20, text: 'Texto', s: S.fs, f: 'Helvetica', c: S.textColor || '#111111', bg: null, b: false, i: false, al: 'left', ...over });
+  return layoutText({ id: uid(), t: 'text', x: 0, y: 0, w: 200, h: 20, text: 'Texto', s: S.fs, f: CFG.font, c: S.textColor || '#111111', bg: null, b: false, i: false, al: 'left', ...over });
 }
 function addTextAt(pg, d, e) {
   const [x, y] = ptOf(e, d, pg);
@@ -283,19 +269,22 @@ function addTextAt(pg, d, e) {
 }
 function openTextEditor(pg, it, { pre = snap(), isNew = false, unchangedRemoves = false } = {}) {
   const orig = it.text; let changed = false, removed = false;
-  const upd = () => { layoutText(it); rebuildItem(pg, it); changed = true; };
-  openSheet(isNew && !it.edit ? 'Novo texto' : 'Editar texto', (b, close, api) => {
+  /* texto do PDF: ao trocar fonte ou negrito, recalcula a largura das letras para acompanhar o original */
+  const refit = () => { if (it.edit && it.ow) it.hs = fitScale(it, it.edit, it.ow); };
+  const upd = () => { relayout(it); rebuildItem(pg, it); changed = true; };
+  document.body.classList.add('typing');
+  openSheet(it.edit ? 'Editar texto do PDF' : isNew ? 'Novo texto' : 'Editar texto', (b, close, api) => {
     const ta = h('textarea', { placeholder: 'Digite o texto…' }); ta.value = it.text;
     const warn = h('div', { class: 'warn', hidden: true }, 'Emojis e alguns símbolos não existem na fonte padrão do PDF e serão trocados por “?”.');
     ta.addEventListener('input', () => { it.text = ta.value; warn.hidden = [...ta.value].every(c => c === '\n' || inWinAnsi(c)); upd(); });
     b.append(h('label', { class: 'fld' }, h('span', {}, 'Texto'), ta), warn);
 
     const fsel = h('select', {}, ...Object.keys(FONTS).map(k => h('option', { value: k }, { Helvetica: 'Sans (Helvetica)', Times: 'Serifa (Times)', Courier: 'Mono (Courier)' }[k])));
-    fsel.value = it.f; fsel.onchange = () => { it.f = fsel.value; upd(); };
-    const fs = h('input', { type: 'number', min: 4, max: 200, value: Math.round(it.s * 10) / 10 }); fs.oninput = () => { it.s = clamp(+fs.value || 12, 4, 200); upd(); };
+    fsel.value = it.f; fsel.onchange = () => { it.f = fsel.value; refit(); upd(); };
+    const fs = h('input', { type: 'number', min: 1, max: 400, inputmode: 'decimal', value: Math.round(it.s * 10) / 10 }); fs.step = .5; fs.oninput = () => { if (+fs.value >= 1) { it.s = clamp(+fs.value, 1, 400); upd(); } };
     b.append(h('div', { class: 'row' }, h('label', { class: 'fld', style: { flex: 1 } }, h('span', {}, 'Fonte'), fsel), h('label', { class: 'fld', style: { width: '92px' } }, h('span', {}, 'Tamanho'), fs)));
 
-    const mkT = (lab, key, style) => { const bt = h('button', { class: 'chip' + (it[key] ? ' on' : ''), style, onclick: () => { it[key] = !it[key]; bt.classList.toggle('on', it[key]); upd(); } }, lab); return bt; };
+    const mkT = (lab, key, style) => { const bt = h('button', { class: 'chip' + (it[key] ? ' on' : ''), style, onclick: () => { it[key] = !it[key]; bt.classList.toggle('on', it[key]); refit(); upd(); } }, lab); return bt; };
     const al = ['left', 'center', 'right'].map(a => { const bt = h('button', { class: 'chip' + ((it.al || 'left') === a ? ' on' : ''), onclick: () => { it.al = a; al.forEach(x => x.classList.remove('on')); bt.classList.add('on'); upd(); } }, { left: 'Esq.', center: 'Centro', right: 'Dir.' }[a]); return bt; });
     b.append(h('div', { class: 'row', style: { marginBottom: '14px', flexWrap: 'wrap' } }, mkT('N', 'b', { fontWeight: 800 }), mkT('I', 'i', { fontStyle: 'italic' }), ...al));
 
@@ -310,59 +299,29 @@ function openTextEditor(pg, it, { pre = snap(), isNew = false, unchangedRemoves 
     const bgr = h('div', { class: 'row' });
     bgs.forEach(([lab, v]) => { const bt = h('button', { class: 'chip' + ((it.bg || null) === v ? ' on' : ''), onclick: () => { it.bg = v; $$('.chip', bgr).forEach(x => x.classList.remove('on')); bt.classList.add('on'); upd(); } }, lab); bgr.append(bt); });
     b.append(bgr);
-    if (it.edit) b.append(h('p', { class: 'hint' }, 'Este texto cobre o original com um fundo. Para um resultado fiel, ajuste fonte, tamanho e cor.'));
+    if (it.edit) {
+      const wr = h('input', { type: 'range', min: 60, max: 140, value: Math.round((it.hs || 1) * 100) }); wr.oninput = () => { it.hs = +wr.value / 100; upd(); };
+      b.append(h('label', { class: 'fld', style: { marginTop: '14px' } }, h('span', {}, 'Largura das letras'), wr),
+        h('p', { class: 'hint' }, 'O texto original fica coberto por um fundo da mesma cor. ' + (CFG.redact ? 'Ao salvar, o conteúdo coberto é removido do arquivo.' : 'Ele ainda existe dentro do arquivo; para removê-lo de verdade, ative a opção em Configurações > Salvar.')));
+    }
     sheetFooter(api,
-      h('button', { class: 'btn danger', onclick: () => { removed = true; close(); } }, 'Excluir'),
+      ...(it.edit ? [h('button', { class: 'btn', onclick: () => { removed = true; close(); } }, 'Restaurar original'), h('button', { class: 'btn danger', onclick: () => { it.text = ''; upd(); close(); } }, 'Apagar')]
+        : [h('button', { class: 'btn danger', onclick: () => { removed = true; close(); } }, 'Excluir')]),
       h('button', { class: 'btn primary', onclick: close }, 'Concluir'));
-    setTimeout(() => ta.focus(), 80);
+    setTimeout(() => { ta.focus(); revealItem(pg, it, api.panel); }, 80);
   }, {
-    sticky: true,
+    dock: true,
     onclose: () => {
-      const empty = !it.text.trim();
+      pagesEl.style.paddingBottom = ''; document.body.classList.remove('typing');
+      const empty = !it.text.trim() && !it.edit;
       const untouched = unchangedRemoves && it.text === orig && !changed;
       if (removed || empty || untouched) {
         pg.items = pg.items.filter(x => x !== it); S.sel = null; renderOverlay(pg);
-        if (!isNew) pushUndo(pre);
+        if (!isNew) pushUndo(pre); else updateCtx();
       } else if (changed || isNew) pushUndo(pre);
       updateCtx();
     }
   });
-}
-
-/* ===== Editar texto existente do PDF ===== */
-function sampleColors(d, pg, box) {
-  try {
-    const cv = $('canvas', d); if (cv.width < 4) return null;
-    const [vw] = viewDims(pg), k = cv.width / vw;
-    const [ax, ay] = b2v(pg, box.x, box.y), [bx, by] = b2v(pg, box.x + box.w, box.y + box.h);
-    const r = normRect(ax, ay, bx, by);
-    const x0 = clamp(Math.floor((r.x - 3) * k), 0, cv.width - 1), y0 = clamp(Math.floor(r.y * k), 0, cv.height - 1);
-    const w = clamp(Math.ceil((r.w + 6) * k), 1, cv.width - x0), hgt = clamp(Math.ceil(r.h * k), 1, cv.height - y0);
-    if (w * hgt > 600000) return null;
-    const data = cv.getContext('2d').getImageData(x0, y0, w, hgt).data;
-    const px = (x, y) => { const i = (y * w + x) * 4; return [data[i], data[i + 1], data[i + 2]]; };
-    const bg = px(0, Math.floor(hgt / 2)); let best = bg, bd = -1;
-    for (let y = 0; y < hgt; y++) for (let x = 0; x < w; x++) { const c = px(x, y); const dist = Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2]); if (dist > bd) { bd = dist; best = c; } }
-    const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-    return { bg: hex(bg), fg: bd > 120 ? hex(best) : '#000000' };
-  } catch (e) { return null; }
-}
-function editSpan(sp, d) {
-  const pg = pageByUid(d.dataset.uid), k = d._tdivs ? d._tdivs.indexOf(sp) : -1;
-  const item = k >= 0 && d._titems[k];
-  if (!item || !item.str.trim()) return toast('Não há texto editável aqui.');
-  const vpb = d._vpb; const tr = pdfjsLib.Util.transform(vpb.transform, item.transform);
-  if (Math.abs(Math.atan2(tr[1], tr[0])) > .05) return toast('Texto girado ainda não pode ser editado.');
-  const s = Math.hypot(tr[2], tr[3]), w = item.width * vpb.scale;
-  const fam = (d._tstyles && d._tstyles[item.fontName] && d._tstyles[item.fontName].fontFamily) || '';
-  const f = /mono/i.test(fam) ? 'Courier' : /(^|\W)serif/i.test(fam) && !/sans/i.test(fam) ? 'Times' : 'Helvetica';
-  const it = newText({ x: tr[4] - PAD, w: w + PAD * 2, text: item.str, s: +s.toFixed(1), f, c: '#000000', bg: '#ffffff', nw: true, minw: w + PAD * 2, edit: true });
-  it.maxw = Math.max(it.w, pg.bw - it.x - 8);
-  it.y = tr[5] - baselineOffset(it);
-  const col = sampleColors(d, pg, { x: it.x, y: it.y, w: it.w, h: it.h });
-  if (col) { it.bg = col.bg; it.c = col.fg; }
-  const pre = snap(); pg.items.push(it); renderOverlay(pg); selectItem(pg, it);
-  openTextEditor(pg, it, { pre, isNew: true, unchangedRemoves: true });
 }
 
 /* ===== Destaque / sublinhado / tachado ===== */
@@ -402,7 +361,7 @@ function scaleSel(k) {
     if (BOX.has(it.t)) {
       const cx = it.x + it.w / 2, cy = it.y + it.h / 2, w = clamp(it.w * k, 12, pg.bw * 1.5), r = w / it.w;
       it.h *= r; it.w = w; it.x = cx - it.w / 2; it.y = cy - it.h / 2;
-      if (it.t === 'text') { it.s = clamp(it.s * k, 4, 200); layoutText(it); }
+      if (it.t === 'text') { it.s = clamp(it.s * k, 1, 400); if (it.minw) it.minw *= k; layoutText(it); }
     } else {
       const pts = it.t === 'ink' ? it.paths.flat() : [[it.x1, it.y1], [it.x2, it.y2]];
       const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
@@ -413,7 +372,7 @@ function scaleSel(k) {
 }
 function dupSel() {
   const s = getSel(); if (!s) return; const pre = snap(); const c = JSON.parse(JSON.stringify(s.it)); c.id = uid();
-  const o = 14;
+  const o = 14; delete c.cov; if (c.edit) { c.edit = false; delete c.ow; }
   if (BOX.has(c.t)) { c.x += o; c.y += o; } else if (c.t === 'hl') c.rects.forEach(r => { r.x += o; r.y += o; });
   else if (c.t === 'ink') c.paths = c.paths.map(p => p.map(([x, y]) => [x + o, y + o])); else { c.x1 += o; c.y1 += o; c.x2 += o; c.y2 += o; }
   s.pg.items.push(c); pushUndo(pre); renderOverlay(s.pg); selectItem(s.pg, c);
@@ -423,6 +382,7 @@ function delSel() {
   s.pg.items = s.pg.items.filter(i => i !== s.it); pushUndo(pre); S.sel = null; renderOverlay(s.pg); updateCtx();
 }
 function updateCtx() {
+  renderPrecise();
   const c = $('#ctx'); c.textContent = '';
   const grp = h('div', { class: 'grp' });
   if (MARKUP.has(S.tool) && window.getSelection().toString().trim()) {
@@ -434,23 +394,29 @@ function updateCtx() {
       const colorBtn = () => { const b = h('button', { 'aria-label': 'Cor' }, h('span', { class: 'sw', style: { background: it.c || it.fill || '#000' } })); b.onclick = () => colorPop(b, it.c, v => modifySel(x => { x.c = v; }), it.t === 'hl' && it.k === 'hl' ? HL_PALETTE : PALETTE); return b; };
       if (it.t === 'text') {
         grp.append(cbtn('pencil', 'Editar', () => openTextEditor(s.pg, it)),
-          h('button', { onclick: () => modifySel(x => { const i = FS_STEPS.findIndex(v => v >= x.s - .01); x.s = FS_STEPS[Math.max(0, (i < 0 ? FS_STEPS.length : i) - 1)]; layoutText(x); }) }, 'A−'),
-          h('button', { onclick: () => modifySel(x => { const i = FS_STEPS.findIndex(v => v > x.s + .01); x.s = FS_STEPS[i < 0 ? FS_STEPS.length - 1 : i]; layoutText(x); }) }, 'A+'),
+          h('button', { onclick: () => modifySel(x => { const i = FS_STEPS.findIndex(v => v >= x.s - .01); x.s = FS_STEPS[Math.max(0, (i < 0 ? FS_STEPS.length : i) - 1)]; relayout(x); }) }, 'A−'),
+          h('button', { onclick: () => modifySel(x => { const i = FS_STEPS.findIndex(v => v > x.s + .01); x.s = FS_STEPS[i < 0 ? FS_STEPS.length - 1 : i]; relayout(x); }) }, 'A+'),
           colorBtn());
       } else if (it.t === 'img') {
         grp.append(h('button', { onclick: () => scaleSel(.87) }, ic('minimize-2'), 'Tam.'), h('button', { onclick: () => scaleSel(1.15) }, ic('maximize-2'), 'Tam.'),
-          cbtn('droplet', 'Opacidade', () => modifySel(x => { x.o = (x.o == null || x.o <= .35) ? 1 : Math.max(.25, x.o - .25); })));
+          cbtn('droplet', 'Opacidade', () => modifySel(x => { x.o = (x.o == null || x.o <= .35) ? 1 : Math.max(.25, x.o - .25); }), 'ico'));
       } else if (it.t === 'rect' || it.t === 'ellipse') {
-        if (!it.cover) grp.append(colorBtn(), cbtn('paint-bucket', 'Preencher', () => modifySel(x => { x.fill = x.fill ? null : (x.c || '#000') + '33'; })));
+        if (!it.cover) grp.append(colorBtn(), cbtn('paint-bucket', 'Preencher', () => modifySel(x => { x.fill = x.fill ? null : (x.c || '#000000') + '33'; }), 'ico'));
         else grp.append(cbtn('palette', 'Cor', () => modifySel(x => { x.fill = x.fill === '#ffffff' ? '#000000' : '#ffffff'; })));
         if (!it.cover) grp.append(h('button', { onclick: () => modifySel(x => { x.lw = Math.max(1, x.lw - 1); }) }, ic('minus')), h('button', { onclick: () => modifySel(x => { x.lw = Math.min(16, x.lw + 1); }) }, ic('plus')));
       } else if (it.t === 'hl') { grp.append(colorBtn()); }
       else { grp.append(colorBtn(), h('button', { onclick: () => scaleSel(.87) }, ic('minimize-2'), 'Tam.'), h('button', { onclick: () => scaleSel(1.15) }, ic('maximize-2'), 'Tam.'),
         h('button', { onclick: () => modifySel(x => { x.lw = Math.max(1, x.lw - 1); }) }, ic('minus'), 'Traço'), h('button', { onclick: () => modifySel(x => { x.lw = Math.min(20, x.lw + 1); }) }, ic('plus'), 'Traço')); }
-      if (it.t !== 'hl') grp.append(cbtn('copy', '', dupSel));
+      if (it.t !== 'hl') grp.append(cbtn('ruler', 'Ajustar', togglePrecise, preciseOpen ? 'on' : ''), cbtn('copy', '', dupSel));
       grp.append(cbtn('trash-2', '', delSel, 'danger'));
     }
   }
   if (!grp.children.length) { c.hidden = true; return; }
-  c.append(grp); c.hidden = false; refreshIcons();
+  c.append(grp); c.hidden = false; refreshIcons(); placeCtx();
+}
+/** A barra de opções passa para o topo quando taparia o item selecionado. */
+function placeCtx() {
+  const c = $('#ctx'), s = getSel(), box = $('#viewer').getBoundingClientRect(); c.classList.remove('up'); if (!s || c.hidden) return;
+  const d = pageEl(s.pg); if (!d) return; const o = $('.ov', d).getBoundingClientRect(), b = viewBox(s.pg, s.it), top = o.top + b.y * S.zoom, bot = top + b.h * S.zoom, r = c.getBoundingClientRect();
+  if (bot + 14 > r.top && top < r.bottom && top - 44 > box.top + r.height) c.classList.add('up');
 }

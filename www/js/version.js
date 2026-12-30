@@ -1,5 +1,17 @@
 window.NEXTPDF_VERSIONS = [
   {
+    "v": "1.4.0",
+    "date": "30/12/2026",
+    "notes": [
+      "Tela Configurações (engrenagem no início e menu Mais): abertura do app, leitura, edição, salvar, privacidade, Update e dados do desenvolvedor.",
+      "O app pode abrir na tela inicial, no último arquivo ou em todas as abas. Arquivos recentes no início, com recuperação de alterações não salvas.",
+      "Edição precisa: alças em todos os lados, giro, guias de alinhamento, medidas durante o arraste e painel Ajustar com posição, tamanho e setas.",
+      "Editar texto do PDF pega a linha inteira, reconhece fonte, negrito, cor e largura das letras, e o original não reaparece ao mover.",
+      "Salvar no aparelho escolhendo a pasta, abertura de PDFs com senha e botão voltar do Android dentro do app.",
+      "Correções: anotações não somem mais da tela ao trocar de aba ou inserir e excluir páginas; marca d'água e cabeçalho agora contam como alteração não salva; PDFs criptografados não saem mais em branco; o texto salvo tem a mesma medida da tela."
+    ]
+  },
+  {
     "v": "1.3.0",
     "date": "22/12/2026",
     "notes": [
