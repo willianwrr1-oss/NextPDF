@@ -73,6 +73,6 @@ function openSettings() {
     b.append(h('h3', {}, 'Sobre o aplicativo'), h('div', { class: 'cfg-card' }, h('div', { class: 'cfg-in' }, info, h('button', { class: 'btn block', onclick: openMail }, ic('mail'), 'Enviar e-mail')),
       h('details', { class: 'cfg-in' }, h('summary', {}, 'Novidades das versões'), ...NEXTPDF_VERSIONS.map(v => h('div', { class: 'cfg-v' }, h('b', {}, v.v + ' · ' + v.date), h('ul', {}, v.notes.map(n => h('li', {}, n)))))),
       h('details', { class: 'cfg-in' }, h('summary', {}, 'Proteção de dados'), h('p', {}, 'Os PDFs são processados no aparelho e o app não coleta dados pessoais. A internet é usada só para consultar e baixar atualizações no GitHub. Os recentes, as assinaturas e os carimbos ficam na área privada do app e somem se ele for desinstalado.'),
-        h('p', {}, 'Fontes Liberation, Inter e manuscritas: SIL OFL 1.1. qpdf e pdf.js: Apache 2.0. pdf-lib e fflate: MIT. Lucide: ISC.'))));
+        h('p', {}, 'Fontes Liberation, Carlito, Caladea, Inter e manuscritas: SIL OFL 1.1. DejaVu Sans: licença Bitstream Vera. qpdf, pdf.js, SSF e docx-preview (com ajuste na quebra de seções): Apache 2.0. pdf-lib, fontkit, JSZip e fflate: MIT. Lucide: ISC.'))));
   }, { full: true });
 }

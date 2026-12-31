@@ -360,3 +360,25 @@ body.has-upd .ubadge{display:grid}
 .c-nw{left:0;top:0}.c-n{left:50%;top:0}.c-ne{left:100%;top:0}.c-e{left:100%;top:50%}.c-se{left:100%;top:100%}.c-s{left:50%;top:100%}.c-sw{left:0;top:100%}.c-w{left:0;top:50%}
 #toast{width:max-content;max-width:min(86vw,460px)}
 .sheet-b>p.hint:first-child{margin-bottom:12px!important}
+
+/* ===== 1.6.0: Word montado fora da tela para virar PDF ===== */
+.nx-doc{position:absolute;left:-30000px;top:0;width:2400px;color:#000;background:#fff;font-size:16px;line-height:normal;text-align:left;-webkit-text-size-adjust:100%;text-size-adjust:100%;font-kerning:none;font-variant-ligatures:none;letter-spacing:normal;pointer-events:none}
+.nx-doc section.docx{box-sizing:border-box;margin:0;background:#fff;display:flex;flex-direction:column}
+.nx-doc *{user-select:auto;hyphens:manual!important}
+.nx-doc section.docx>article{margin:0}
+.nx-doc section.docx>article:last-of-type{margin-bottom:auto}
+.nx-doc .nx-tab{display:inline-block;height:0;vertical-align:baseline;text-indent:0}
+.nx-doc table{flex-shrink:0}
+.nx-doc .nx-nob::before{content:none!important}
+
+.lbl{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+.pprev{display:flex;flex-direction:column;align-items:center;gap:10px;max-height:46vh;max-height:46dvh;overflow:auto;background:rgba(120,130,150,.16);border-radius:12px;padding:12px;margin-top:10px}
+.pprev canvas{max-width:100%;height:auto;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.28);flex:none}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;margin-bottom:6px}
+.imgs .im{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:none;color:inherit;display:flex;flex-direction:column;padding:0}
+.imgs .im img{width:100%;height:92px;object-fit:contain;background:rgba(120,130,150,.12)}
+.imgs .im b{position:absolute;left:6px;top:6px;min-width:22px;height:22px;line-height:22px;border-radius:11px;background:rgba(15,23,42,.78);color:#fff;font-size:12px;text-align:center}
+.imgs .imb{display:flex}
+.imgs .imb button{flex:1;height:40px;border:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center}
+.imgs .imb button[disabled]{opacity:.28}
+.imgs .add{min-height:132px;align-items:center;justify-content:center;gap:6px;border-style:dashed}

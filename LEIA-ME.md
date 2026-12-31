@@ -59,3 +59,10 @@ Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versi
 - Arquivos novos: `www/js/tools.js` (tela e ferramentas), `www/js/xlsx.js` (PDF para Excel), `www/vendor/fflate.js` (ZIP, licença MIT), `www/vendor/qpdf.js` e `qpdf.wasm` (qpdf 12.2.0, licença Apache 2.0).
 - O conversor para Excel não usa internet nem biblioteca pronta: lê linhas, fundos e letras do PDF e monta a grade com as mesmas medidas.
 - Limites: PDF escaneado precisa de OCR (ainda não existe no app) e fórmulas não existem no PDF.
+
+### 1.6.0: Word e Office
+- Arquivos novos em `www/js`: `topdf.js` (grava o PDF, fontes, cores do tema, gráficos), `excel2pdf.js`, `ppt2pdf.js`, `word2pdf.js`, `pdf2word.js` e `convert.js` (telas).
+- Arquivos novos em `www/vendor`: `docx-preview.min.js` 0.4.1 (Apache 2.0, com ajuste em `groupByPageBreaks`), `jszip.min.js` e `fontkit.js` (MIT), `ssf.js` (Apache 2.0) e `fonts/office` (Liberation, Carlito, Caladea e símbolos da DejaVu). Só carregam quando uma conversão é usada.
+- Calibri sai com Carlito e Cambria com Caladea, que têm as mesmas larguras de letra. Outras fontes viram a mais próxima.
+- `patch_android.py`: `setTextZoom(100)`, para o tamanho de letra do Android não mudar medidas.
+- Limites: formatos antigos (.doc, .xls, .ppt), arquivos com senha, OCR, sombras e animações, fórmulas sem resultado gravado.

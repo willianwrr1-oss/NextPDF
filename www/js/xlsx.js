@@ -25,7 +25,7 @@ function excelFont(f) {
 /** Lê uma página. Coordenadas de saída: pontos, origem no canto superior esquerdo, página já na posição de leitura. */
 async function readPage(page, turn = 0) {
   const O = pdfjsLib.OPS, rotation = (page.rotate + turn) % 360, vp = page.getViewport({ scale: 1, rotation }), ops = await page.getOperatorList();
-  const W = vp.width, H = vp.height, segs = [], fills = [], chars = [], images = [];
+  const W = vp.width, H = vp.height, segs = [], fills = [], chars = [], images = [], rounds = [], vect = [];
   let g = { m: vp.transform.slice(), fc: '#000000', sc: '#000000', lw: 1, dash: false, fa: 1, sa: 1, clip: [0, 0, W, H], font: null, fs: 1, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0, tr: 0 };
   const st = []; let tm = [1, 0, 0, 1, 0, 0], tl = tm, path = [], cur = [0, 0], pend = false, order = 0;
   const save = () => st.push({ ...g }), restore = () => { if (st.length) g = st.pop(); };
@@ -40,6 +40,7 @@ async function readPage(page, turn = 0) {
   const box = sub => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of sub.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
   const isRect = sub => { if (sub.curve || sub.pts.length < 4) return false; const b = box(sub); return sub.pts.every(([x, y]) => (Math.abs(x - b[0]) < .6 || Math.abs(x - b[2]) < .6) && (Math.abs(y - b[1]) < .6 || Math.abs(y - b[3]) < .6)); };
   const paint = (fill, stroke) => {
+    if ((fill && g.fa > .04) || (stroke && g.sa > .04)) for (const s of path) { if (isRect(s) || s.pts.length < 2) continue; const b = box(s), w = b[2] - b[0], hh = b[3] - b[1], c = isect(b, g.clip); if (c[2] - c[0] < .5 && c[3] - c[1] < .5) continue; const edge = s.curve && s.pts.length > 7 && w > 14 && hh > 9 && s.pts.every(([x, y]) => Math.abs(x - b[0]) < .8 || Math.abs(x - b[2]) < .8 || Math.abs(y - b[1]) < .8 || Math.abs(y - b[3]) < .8); if (edge) rounds.push({ x0: b[0], y0: b[1], x1: b[2], y1: b[3], c: fill ? mixWhite(g.fc, g.fa) : null, st: stroke ? mixWhite(g.sc, g.sa) : null, w: g.lw, z: order++ }); else if (s.curve || fill || (w > .8 && hh > .8)) vect.push({ x0: c[0], y0: c[1], x1: c[2], y1: c[3], fill: !!fill, n: s.pts.length }); }
     if (fill && g.fa > .04) for (const s of path) {
       const b = box(s), w = b[2] - b[0], hh = b[3] - b[1]; if (!isRect(s)) continue;
       if (hh <= 2.6 && w > XF.MIN_LINE * 1.5) { seg([b[0], (b[1] + b[3]) / 2], [b[2], (b[1] + b[3]) / 2], Math.max(hh, .3), mixWhite(g.fc, g.fa)); continue; }
@@ -121,7 +122,7 @@ async function readPage(page, turn = 0) {
   /* tabela deitada na página: lê de novo com a página desvirada */
   const vis = chars.filter(c => c.vis && !c.sp), n = a => vis.filter(c => Math.abs(c.a - a) < 3).length;
   if (!turn && vis.length > 20) for (const [a, t] of [[-90, 90], [90, 270]]) if (n(a) > vis.length * .7) return readPage(page, t);
-  return { W, H, segs, fills, chars, images, rotation };
+  return { W, H, segs, fills, chars, images, rotation, rounds, vect };
 }
 function mixWhite(c, a) { if (a >= .99) return c; const v = [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)); return hex3(v.map(x => x * a + 255 * (1 - a))); }
 

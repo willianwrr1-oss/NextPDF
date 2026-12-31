@@ -257,8 +257,10 @@ const inEditor = (title, act) => async () => {
   if (!curTab) return; closeSheets(); await new Promise(r => setTimeout(r, 60)); act();
 };
 const TOOLS = () => [
-  ['Converter', [
-    ['table-2', 'PDF para Excel', 'Tabelas com formatação', toolExcel], ['image', 'PDF para imagens', 'JPG ou PNG', toolImages], ['images', 'Imagens para PDF', 'Fotos viram páginas', () => { closeSheets(); $('#hImages').click(); }]]],
+  ['Converter de PDF', [
+    ['file-text', 'PDF para Word', 'Texto editável', toolWord], ['table-2', 'PDF para Excel', 'Tabelas com formatação', toolExcel], ['image', 'PDF para imagens', 'JPG ou PNG', toolImages]]],
+  ['Converter para PDF', [
+    ['file-type-2', 'Word para PDF', 'Arquivos .docx', toolOffice('word')], ['file-spreadsheet', 'Excel para PDF', 'Arquivos .xlsx', toolOffice('excel')], ['presentation', 'PowerPoint para PDF', 'Arquivos .pptx', toolOffice('ppt')], ['images', 'Imagens para PDF', 'Fotos viram páginas', toolImgPdf]]],
   ['Organizar', [
     ['combine', 'Juntar PDFs', 'Vários em um', () => { closeSheets(); $('#hMerge').click(); }], ['scissors', 'Dividir PDF', 'Separar em arquivos', toolSplit], ['file-output', 'Extrair páginas', 'Salvar só algumas', inEditor('Extrair páginas', openExtract)],
     ['file-x-2', 'Remover páginas', 'Escolher e excluir', inEditor('Remover páginas', () => openOrganizer())], ['layout-grid', 'Organizar páginas', 'Mover, inserir e duplicar', inEditor('Organizar páginas', () => openOrganizer())], ['rotate-cw', 'Girar páginas', 'Todas ou algumas', inEditor('Girar páginas', () => openOrganizer())]]],

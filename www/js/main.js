@@ -91,10 +91,7 @@ $('#hOpen').onclick = async () => {
   guard('Abrindo PDF…', () => openAsTab(async () => { const id = await addSource(f); return { pages: await pageRecords(id), name: f.name }; }, 'f:' + f.name + ':' + f.size));
 };
 $('#hBlank').onclick = () => guard('Criando…', () => openAsTab(async () => ({ pages: [blankRecord()], name: 'novo-documento.pdf' })));
-$('#hImages').onclick = async () => {
-  const files = await pickFiles('image/*', true); if (!files.length) return;
-  guard('Carregando imagens…', () => openAsTab(async () => ({ pages: await imagesToRecords(files), name: 'imagens.pdf' })));
-};
+$('#hImages').onclick = run(toolImgPdf);
 $('#hMerge').onclick = async () => {
   const files = await pickFiles('application/pdf,.pdf', true); if (!files.length) return;
   if (files.length < 2) toast('Escolha dois ou mais PDFs para mesclar (você pode adicionar outros depois).');

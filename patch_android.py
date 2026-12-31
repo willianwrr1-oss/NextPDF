@@ -118,6 +118,8 @@ public class NextPdfPlugin extends Plugin {
     @Override
     public void load() {
         if (getActivity() == null) return;
+        /* o tamanho de letra do Android não pode mudar as medidas das páginas e das conversões */
+        try { getBridge().getWebView().getSettings().setTextZoom(100); } catch (Exception ignored) { }
         handleIntent(getActivity().getIntent());
         /* botão ou gesto de voltar: quem decide é o app (fecha janela, solta a ferramenta, volta ao início) */
         getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), new OnBackPressedCallback(true) {

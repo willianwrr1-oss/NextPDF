@@ -1,5 +1,15 @@
 window.NEXTPDF_VERSIONS = [
   {
+    "v": "1.6.0",
+    "date": "31/12/2026",
+    "notes": [
+      "PDF para Word: parágrafos editáveis, tabelas, fontes, cores, recuos e imagens na posição original.",
+      "Word, Excel e PowerPoint para PDF, feitos no próprio aparelho, com prévia antes de salvar.",
+      "Imagens para PDF com ordem, tamanho da página, orientação e margem.",
+      "O tamanho de letra do Android não altera mais a posição de textos na edição."
+    ]
+  },
+  {
     "v": "1.5.0",
     "date": "31/12/2026",
     "notes": [

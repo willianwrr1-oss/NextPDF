@@ -1,0 +1,56 @@
+NextPDF 1.6.0 (31/12/2026): Word e Office
+
+O QUE MUDOU
+- PDF para Word: parágrafos editáveis, tabelas, fontes, cores, recuos e imagens na posição original.
+- Word, Excel e PowerPoint para PDF, no próprio aparelho, com prévia.
+- Imagens para PDF: ordem, tamanho da página, orientação e margem.
+- Ferramentas separadas em "Converter de PDF" e "Converter para PDF".
+- O tamanho de letra do Android não altera mais a posição de textos na edição.
+
+COMO ENVIAR
+No GitHub: Add file > Upload files, arraste o conteúdo da pasta (não o zip) e confirme.
+O repositório precisa estar na 1.5.0. Mantenha a pasta signing como está.
+
+ARQUIVOS ALTERADOS
+- LEIA-ME.md
+- patch_android.py
+- www/css/app.css
+- www/index.html
+- www/js/main.js
+- www/js/settings.js
+- www/js/tools.js
+- www/js/version.js
+- www/js/xlsx.js
+
+ARQUIVOS NOVOS
+- www/js/convert.js
+- www/js/excel2pdf.js
+- www/js/pdf2word.js
+- www/js/ppt2pdf.js
+- www/js/topdf.js
+- www/js/word2pdf.js
+- www/vendor/docx-preview.min.js
+- www/vendor/fontkit.js
+- www/vendor/fonts/office/caladea-bold.ttf
+- www/vendor/fonts/office/caladea-bolditalic.ttf
+- www/vendor/fonts/office/caladea-italic.ttf
+- www/vendor/fonts/office/caladea-regular.ttf
+- www/vendor/fonts/office/carlito-bold.ttf
+- www/vendor/fonts/office/carlito-bolditalic.ttf
+- www/vendor/fonts/office/carlito-italic.ttf
+- www/vendor/fonts/office/carlito-regular.ttf
+- www/vendor/fonts/office/mono-bold.ttf
+- www/vendor/fonts/office/mono-bolditalic.ttf
+- www/vendor/fonts/office/mono-italic.ttf
+- www/vendor/fonts/office/mono-regular.ttf
+- www/vendor/fonts/office/sans-bold.ttf
+- www/vendor/fonts/office/sans-bolditalic.ttf
+- www/vendor/fonts/office/sans-italic.ttf
+- www/vendor/fonts/office/sans-regular.ttf
+- www/vendor/fonts/office/serif-bold.ttf
+- www/vendor/fonts/office/serif-bolditalic.ttf
+- www/vendor/fonts/office/serif-italic.ttf
+- www/vendor/fonts/office/serif-regular.ttf
+- www/vendor/fonts/office/symbols.ttf
+- www/vendor/jszip.min.js
+- www/vendor/ssf.js
