@@ -382,6 +382,7 @@ function delSel() {
   s.pg.items = s.pg.items.filter(i => i !== s.it); pushUndo(pre); S.sel = null; renderOverlay(s.pg); updateCtx();
 }
 function updateCtx() {
+  document.body.classList.remove('ctx-up');
   renderPrecise();
   const c = $('#ctx'); c.textContent = '';
   const grp = h('div', { class: 'grp' });
@@ -416,7 +417,7 @@ function updateCtx() {
 }
 /** A barra de opções passa para o topo quando taparia o item selecionado. */
 function placeCtx() {
-  const c = $('#ctx'), s = getSel(), box = $('#viewer').getBoundingClientRect(); c.classList.remove('up'); if (!s || c.hidden) return;
+  const c = $('#ctx'), s = getSel(), box = $('#viewer').getBoundingClientRect(); c.classList.remove('up'); document.body.classList.remove('ctx-up'); if (!s || c.hidden) return;
   const d = pageEl(s.pg); if (!d) return; const o = $('.ov', d).getBoundingClientRect(), b = viewBox(s.pg, s.it), top = o.top + b.y * S.zoom, bot = top + b.h * S.zoom, r = c.getBoundingClientRect();
-  if (bot + 14 > r.top && top < r.bottom && top - 44 > box.top + r.height) c.classList.add('up');
+  if (bot + 14 > r.top && top < r.bottom && top - 44 > box.top + r.height) { c.classList.add('up'); document.body.classList.add('ctx-up'); }
 }

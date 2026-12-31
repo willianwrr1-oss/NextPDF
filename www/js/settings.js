@@ -2,6 +2,8 @@
 /* ===== Tela Configurações ===== */
 const DEV = { name: 'Willian R Rocha', mail: 'willian.wrr1@gmail.com' };
 
+const MIN_WEBVIEW = 89;   // menor versão testada; a mesma de capacitor.config.json
+
 function openMail() {
   const url = 'mailto:' + DEV.mail + '?subject=' + encodeURIComponent('NextPDF'), np = updNP();
   if (updNative() && np && np.openUrl) np.openUrl({ url }).catch(() => toast('Nenhum app de e-mail encontrado. Endereço: ' + DEV.mail, 5000));
@@ -65,11 +67,12 @@ function openSettings() {
       line('Versão', i.versionName); line('Última atualização', top.v + ', de ' + (i.buildDate || top.date));
       line('Atualizado em', i.updated ? updFmtDate(i.updated) : 'só no app instalado');
       if (i.installed) line('Instalado em', updFmtDate(i.installed));
-      line('Compatível com', 'Android 5.1 ou superior'); line('Desenvolvedor', DEV.name); line('Contato', DEV.mail);
+      line('Compatível com', 'Android 5.1 ou superior, com WebView ' + MIN_WEBVIEW + ' ou mais novo');
+      const wv = (/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1]; if (wv && i.native) line('WebView deste aparelho', wv + (+wv >= MIN_WEBVIEW ? ' (compatível)' : ' (atualize na Play Store)')); line('Desenvolvedor', DEV.name); line('Contato', DEV.mail);
     });
     b.append(h('h3', {}, 'Sobre o aplicativo'), h('div', { class: 'cfg-card' }, h('div', { class: 'cfg-in' }, info, h('button', { class: 'btn block', onclick: openMail }, ic('mail'), 'Enviar e-mail')),
       h('details', { class: 'cfg-in' }, h('summary', {}, 'Novidades das versões'), ...NEXTPDF_VERSIONS.map(v => h('div', { class: 'cfg-v' }, h('b', {}, v.v + ' · ' + v.date), h('ul', {}, v.notes.map(n => h('li', {}, n)))))),
       h('details', { class: 'cfg-in' }, h('summary', {}, 'Proteção de dados'), h('p', {}, 'Os PDFs são processados no aparelho e o app não coleta dados pessoais. A internet é usada só para consultar e baixar atualizações no GitHub. Os recentes, as assinaturas e os carimbos ficam na área privada do app e somem se ele for desinstalado.'),
-        h('p', {}, 'Fontes Liberation, Inter e manuscritas: licença SIL OFL 1.1.'))));
+        h('p', {}, 'Fontes Liberation, Inter e manuscritas: SIL OFL 1.1. qpdf e pdf.js: Apache 2.0. pdf-lib e fflate: MIT. Lucide: ISC.'))));
   }, { full: true });
 }

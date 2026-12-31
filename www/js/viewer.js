@@ -46,14 +46,14 @@ async function addSourceBytes(bytes, name, id = uid()) {
 /** Abre com o pdf.js, pedindo a senha quando o arquivo exigir. */
 async function openPdf(bytes, name) {
   const task = pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false });
-  let gaveUp = false;
+  let gaveUp = false, pw = '';
   task.onPassword = async (update, reason) => {
     const b = $('#busy'), was = b.hidden; b.hidden = true;
     const v = await askText(reason === 2 ? 'Senha incorreta' : 'PDF protegido por senha', { label: 'Senha de “' + name + '”', type: 'password', ok: 'Abrir' });
     b.hidden = was;
-    if (v === null) { gaveUp = true; task.destroy(); } else update(v);
+    if (v === null) { gaveUp = true; task.destroy(); } else { pw = v; update(v); }
   };
-  try { return await task.promise; }
+  try { const d = await task.promise; d._pw = pw; return d; }
   catch (e) { throw new Error(gaveUp ? 'Abertura cancelada: o PDF pede senha.' : 'Não foi possível abrir este arquivo. Ele é mesmo um PDF?'); }
 }
 /** O arquivo tem criptografia? Procura /Encrypt no trailer. */

@@ -49,3 +49,13 @@ Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versi
 - `patch_android.py`: novos métodos `saveAs`, `keepAwake` e `exitApp`, evento `backButton`, datas de instalação em `getInfo` e a dependência `androidx.activity`.
 - Dados do desenvolvedor: constante `DEV` no início de `www/js/settings.js`.
 - Conferir no aparelho após o build: salvar numa pasta, botão voltar, "Atualizado em" na tela Sobre, manter a tela ligada e abrir no último arquivo.
+
+### 1.4.1: compatibilidade
+- Mínimo real: Android 5.1 (`minSdk 22` do Capacitor 6) com WebView 89 ou mais novo (`android.minWebViewVersion` em `capacitor.config.json` e `MIN_WEBVIEW` em `settings.js`).
+- `www/vendor/pdf*.min.js` são da pasta `legacy/build` do pdfjs-dist 3.11.174. Ao trocar de versão, usar sempre a `legacy`.
+- Em CSS, toda altura em `dvh` precisa vir depois da mesma altura em `vh`.
+
+### 1.5.0: Ferramentas
+- Arquivos novos: `www/js/tools.js` (tela e ferramentas), `www/js/xlsx.js` (PDF para Excel), `www/vendor/fflate.js` (ZIP, licença MIT), `www/vendor/qpdf.js` e `qpdf.wasm` (qpdf 12.2.0, licença Apache 2.0).
+- O conversor para Excel não usa internet nem biblioteca pronta: lê linhas, fundos e letras do PDF e monta a grade com as mesmas medidas.
+- Limites: PDF escaneado precisa de OCR (ainda não existe no app) e fórmulas não existem no PDF.

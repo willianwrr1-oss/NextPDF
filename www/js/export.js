@@ -94,9 +94,12 @@ async function buildPdf(pages = S.pages, { subset = false } = {}) {
   await fontsReady;
   const out = await PDFDocument.create();
   const loaded = new Map(), fonts = new Map(), imgs = new Map(), charsets = new Map();
+  /* PDF criptografado: trabalha com a cópia sem criptografia, mantendo o texto. Se não der, a página vai como imagem. */
+  for (const id of new Set(pages.filter(p => p.src).map(p => p.src))) { const s = S.sources.get(id); if (s.enc && !s.locked && !s.dec) try { s.dec = await decryptPdf(s.bytes, s.doc._pw || ''); } catch (e) { console.warn(e); } }
+  const raster = pg => { const s = S.sources.get(pg.src); return s.enc && !s.dec; };
   const srcDoc = async id => {
     if (loaded.has(id)) return loaded.get(id);
-    const d = await PDFDocument.load(S.sources.get(id).bytes, { ignoreEncryption: true, updateMetadata: false });
+    const d = await PDFDocument.load(S.sources.get(id).dec || S.sources.get(id).bytes, { ignoreEncryption: true, updateMetadata: false });
     applyForm(d, id); loaded.set(id, d); return d;
   };
   const font = async (name, b, i) => {
@@ -107,11 +110,11 @@ async function buildPdf(pages = S.pages, { subset = false } = {}) {
   const safe = (f, str) => { const cs = charsets.get(f); return [...str].map(c => (cs.has(c.codePointAt(0)) ? c : '?')).join(''); };
 
   const redacts = pg => CFG.redact && pg.items.some(i => i.cov || i.cover);
-  const copied = await copyAll(out, pages, srcDoc, pg => redacts(pg) || S.sources.get(pg.src).enc || S.sources.get(pg.src).locked);
+  const copied = await copyAll(out, pages, srcDoc, pg => redacts(pg) || raster(pg) || S.sources.get(pg.src).locked);
   for (let pi = 0; pi < pages.length; pi++) {
     const pg = pages[pi]; let page, P, ang = pg.r0;
     if (!pg.blank && S.sources.get(pg.src).locked) throw new Error('O autor de “' + S.sources.get(pg.src).name + '” bloqueou alterações neste PDF.');
-    if (!pg.blank && (redacts(pg) || S.sources.get(pg.src).enc)) {
+    if (!pg.blank && (redacts(pg) || raster(pg))) {
       const im = await rasterPage(out, pg); ang = 0; page = out.addPage([pg.bw, pg.bh]);
       page.drawImage(im, { x: 0, y: 0, width: pg.bw, height: pg.bh }); P = (x, y) => [x, pg.bh - y];
     } else if (pg.blank) { page = out.addPage([pg.bw, pg.bh]); P = (x, y) => [x, pg.bh - y]; }
@@ -204,7 +207,6 @@ async function buildPdf(pages = S.pages, { subset = false } = {}) {
 
 async function exportAndSave() {
   if (!S.pages.length) return;
-  if (S.pages.some(p => p.src && S.sources.get(p.src).enc)) toast('PDF protegido: as páginas serão salvas como imagem.', 4500);
   const rev = S.rev, tab = curTab;
   try {
     const bytes = await busy('Gerando PDF…', () => buildPdf());

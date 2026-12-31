@@ -42,6 +42,7 @@ const TABS = {
     tbBtn('trash-2', 'Excluir', async () => { if (S.pages.length < 2) return toast('O documento precisa ter ao menos uma página.'); if (await confirmBox('Excluir página', `Excluir a página ${currentIndex() + 1}?`, 'Excluir')) deletePages(curUids()); }),
     tbBtn('file-output', 'Extrair', openExtract)],
   more: () => [
+    tbBtn('wrench', 'Ferramentas', openTools),
     tbBtn('download', 'Salvar PDF', exportAndSave), tbBtn('combine', 'Mesclar PDF', () => insertPagesFlow('pdf', S.pages.length - 1)),
     tbBtn('image', 'Imagem → página', () => insertPagesFlow('img', S.pages.length - 1)), tbBtn('droplets', 'Marca d’água', openWatermark),
     tbBtn('list-ordered', 'Cabeç./Numeração', openHeaderFooter), tbBtn('file-image', 'Página → imagem', openExportImage),
@@ -102,6 +103,7 @@ $('#hMerge').onclick = async () => {
 $('#hSample').onclick = () => guard('Criando exemplo…', async () => {
   await openAsTab(async () => { const bytes = await makeSample(); const id = await addSourceBytes(bytes, 'documento-exemplo.pdf'); return { pages: await pageRecords(id), name: 'documento-exemplo.pdf' }; });
 });
+$('#hTools').onclick = openTools;
 $('#hCfg').onclick = openSettings;
 $('#bBack').onclick = closeDoc; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bSave').onclick = exportAndSave;
 

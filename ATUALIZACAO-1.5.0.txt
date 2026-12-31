@@ -1,0 +1,37 @@
+NextPDF 1.5.0 (31/12/2026)
+Tela Ferramentas e PDF para Excel. Inclui a 1.4.1, que ainda não estava no GitHub.
+
+O que mudou:
+1.5.0
+- Tela Ferramentas (no início e no menu Mais) com 20 funções por categoria. Tudo é feito no aparelho, sem enviar arquivos.
+- PDF para Excel com colunas, células mescladas, bordas, cores, fontes, imagens, números e datas. Mostra uma prévia antes de salvar.
+- Novas: PDF para imagens, dividir, comprimir, reparar, recortar, proteger com senha e desbloquear.
+- PDFs protegidos editados no app continuam com texto selecionável ao salvar.
+
+1.4.1
+- Compatibilidade com aparelhos antigos: no Android 5.1 e 6 a página do PDF não aparecia. Corrigido.
+- O leitor de PDF passou para a edição feita para navegadores antigos (mesma versão, 3.11.174).
+- Sobre o aplicativo mostra a exigência real (Android 5.1 com WebView 89 ou mais novo) e o WebView do aparelho.
+- Se o WebView estiver desatualizado, o app explica como atualizar em vez de abrir com falhas.
+
+Arquivos:
+- LEIA-ME.md
+- capacitor.config.json
+- www/webview.html (novo)
+- www/index.html
+- www/css/app.css
+- www/js/export.js
+- www/js/tools.js (novo)
+- www/js/settings.js
+- www/js/xlsx.js (novo)
+- www/js/items.js
+- www/js/main.js
+- www/js/viewer.js
+- www/js/version.js
+- www/vendor/pdf.min.js
+- www/vendor/qpdf.wasm (novo)
+- www/vendor/qpdf.js (novo)
+- www/vendor/pdf.worker.min.js
+- www/vendor/fflate.js (novo)
+
+Envie ao GitHub mantendo as pastas. O build "Gerar APK" roda sozinho.

@@ -1,5 +1,25 @@
 window.NEXTPDF_VERSIONS = [
   {
+    "v": "1.5.0",
+    "date": "31/12/2026",
+    "notes": [
+      "Tela Ferramentas (no início e no menu Mais) com 20 funções por categoria. Tudo é feito no aparelho, sem enviar arquivos.",
+      "PDF para Excel com colunas, células mescladas, bordas, cores, fontes, imagens, números e datas. Mostra uma prévia antes de salvar.",
+      "Novas: PDF para imagens, dividir, comprimir, reparar, recortar, proteger com senha e desbloquear.",
+      "PDFs protegidos editados no app continuam com texto selecionável ao salvar."
+    ]
+  },
+  {
+    "v": "1.4.1",
+    "date": "30/12/2026",
+    "notes": [
+      "Compatibilidade com aparelhos antigos: no Android 5.1 e 6 a página do PDF não aparecia. Corrigido.",
+      "O leitor de PDF passou para a edição feita para navegadores antigos (mesma versão, 3.11.174).",
+      "Sobre o aplicativo mostra a exigência real (Android 5.1 com WebView 89 ou mais novo) e o WebView do aparelho.",
+      "Se o WebView estiver desatualizado, o app explica como atualizar em vez de abrir com falhas."
+    ]
+  },
+  {
     "v": "1.4.0",
     "date": "30/12/2026",
     "notes": [

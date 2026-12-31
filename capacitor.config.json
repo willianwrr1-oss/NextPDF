@@ -3,5 +3,11 @@
   "appName": "NextPDF",
   "webDir": "www",
   "backgroundColor": "#0B0E16",
-  "android": { "allowMixedContent": false }
+  "android": {
+    "allowMixedContent": false,
+    "minWebViewVersion": 89
+  },
+  "server": {
+    "errorPath": "webview.html"
+  }
 }
