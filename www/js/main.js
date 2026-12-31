@@ -9,6 +9,8 @@ const HINTS = {
   white: 'Arraste sobre a área que deseja cobrir de branco.',
   form: 'Toque nos campos azuis para preencher.'
 };
+/** Ferramenta ativa: aparece na faixa de opções, com × para encerrar. */
+const TOOL_NAMES = { hl: ['highlighter', 'Destacar'], ul: ['underline', 'Sublinhar'], st: ['strikethrough', 'Riscar'], pen: ['pencil', 'Caneta'], rect: ['square', 'Retângulo'], ellipse: ['circle', 'Elipse'], line: ['minus', 'Linha'], arrow: ['arrow-up-right', 'Seta'], text: ['type', 'Texto'], edittext: ['text-cursor-input', 'Editar texto'], white: ['eraser', 'Apagar área'], form: ['form-input', 'Formulário'] };
 function tbBtn(icon, label, fn, tool, on) {
   const b = h('button', { class: 'tb' + (on ? ' on' : '') }, ic(icon), label);
   if (tool) { b.dataset.tool = tool; b.addEventListener('click', () => setTool(tool)); }
@@ -20,7 +22,7 @@ function curUids() { const p = curPage(); return new Set(p ? [p.uid] : []); }
 
 const TABS = {
   view: () => [
-    tbBtn('search', 'Buscar', openSearch), tbBtn('zoom-out', 'Reduzir', () => setZoom(S.zoom / 1.25)), tbBtn('zoom-in', 'Ampliar', () => setZoom(S.zoom * 1.25)),
+    tbBtn('search', 'Buscar', () => { showBar(false); openSearch(); }), tbBtn('zoom-out', 'Reduzir', () => setZoom(S.zoom / 1.25)), tbBtn('zoom-in', 'Ampliar', () => setZoom(S.zoom * 1.25)),
     tbBtn('scan', 'Ajustar', () => fitWidth()), tbBtn('list-tree', 'Índice', openOutline), tbBtn('moon', 'Leitura noturna', toggleNight, null, S.night),
     tbBtn('layout-grid', 'Miniaturas', () => openOrganizer())],
   annot: () => [
@@ -51,17 +53,25 @@ const TABS = {
 function renderToolbar() {
   const tb = $('#toolbar'); tb.textContent = ''; tb.append(...TABS[S.tab]()); refreshIcons(); updateToolUi();
 }
-function setTab(t) {
+/* A barra de botões fica por cima da página e só aparece quando chamada: tocar no menu abre, tocar de novo ou na página fecha. */
+function showBar(on) {
+  const tb = $('#toolbar'); if (tb.hidden === !on) return; tb.hidden = !on; document.body.classList.toggle('bar-up', on); if (on) tb.scrollLeft = 0; markTab();
+}
+function markTab() {
+  const open = !$('#toolbar').hidden; $$('#tabs button').forEach(b => { const me = b.dataset.tab === S.tab; b.classList.toggle('on', me && (open || !!S.tool)); b.setAttribute('aria-expanded', me && open ? 'true' : 'false'); });
+}
+viewer.addEventListener('pointerdown', () => showBar(false), true);
+function setTab(t, open = true) {
   S.tab = t; if (S.tool) { S.tool = null; applyToolClass(); }
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  renderToolbar(); updateOptbar(); updateCtx();
+  renderToolbar(); showBar(open); markTab(); updateCtx();
 }
 function updateToolUi() {
   $$('#toolbar .tb').forEach(b => { if (b.dataset.tool) b.classList.toggle('on', b.dataset.tool === S.tool); });
-  updateOptbar();
+  updateOptbar(); markTab();
 }
 function updateOptbar() {
   const o = $('#optbar'); o.textContent = ''; const t = S.tool; if (!t) { o.hidden = true; return; }
+  const tl = TOOL_NAMES[t]; if (tl) o.append(h('button', { class: 'toolchip', 'aria-label': 'Encerrar ' + tl[1], onclick: () => setTool(t) }, ic(tl[0]), h('span', {}, tl[1]), ic('x')));
   const sw = (list, cur, set) => list.forEach(c => o.append(h('button', { class: 'swatch' + (c.toLowerCase() === (cur || '').toLowerCase() ? ' on' : ''), style: { background: c }, 'aria-label': c, onclick: () => { set(c); updateOptbar(); } })));
   if (t === 'hl') sw(HL_PALETTE, S.hlColor, c => { S.hlColor = c; });
   else if (t === 'ul' || t === 'st') sw(PALETTE, S.color, c => { S.color = c; });
@@ -77,9 +87,9 @@ function updateOptbar() {
   }
   if (CFG.remember) { CFG.tools = { color: S.color, hlColor: S.hlColor, lw: S.lw, fs: S.fs, textColor: S.textColor }; saveCfg(); }
   if (HINTS[t]) o.append(h('span', { class: 'opt-lbl', style: { whiteSpace: 'nowrap' } }, HINTS[t]));
-  o.hidden = !o.children.length;
+  o.hidden = !o.children.length; refreshIcons();
 }
-$$('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$$('#tabs button').forEach(b => b.addEventListener('click', () => { const t = b.dataset.tab; if (t !== S.tab) setTab(t); else showBar($('#toolbar').hidden); }));
 
 /* ===== Documento: fechar / abrir ===== */
 function closeDoc() { showHome(); }   /* o botão ‹ volta ao início; as abas continuam abertas */
@@ -102,7 +112,7 @@ $('#hSample').onclick = () => guard('Criando exemplo…', async () => {
 });
 $('#hTools').onclick = openTools;
 $('#hCfg').onclick = openSettings;
-$('#bBack').onclick = closeDoc; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bSave').onclick = exportAndSave;
+$('#bBack').onclick = closeDoc; $('#bSearch').onclick = () => { showBar(false); $('#searchbar').hidden ? openSearch() : closeSearch(); }; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bSave').onclick = exportAndSave;
 
 /* ===== Atalhos de teclado ===== */
 document.addEventListener('keydown', e => {
@@ -114,7 +124,7 @@ document.addEventListener('keydown', e => {
   else if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); openSearch(); }
   else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupSel(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { e.preventDefault(); delSel(); }
-  else if (e.key === 'Escape') { if (S.tool) setTool(S.tool); else deselect(); }
+  else if (e.key === 'Escape') { if (!$('#toolbar').hidden) showBar(false); else if (S.tool) setTool(S.tool); else deselect(); }
   else if (S.sel && e.key.startsWith('Arrow')) {
     e.preventDefault(); const st = e.shiftKey ? 10 : 1;
     nudge(...{ ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]);
@@ -156,6 +166,7 @@ function goBack() {
   if (sheets.length) { sheets[sheets.length - 1].close(); return; }
   if (!$('#editor').hidden) {
     if (gesture) return cancelGesture();
+    if (!$('#toolbar').hidden) return showBar(false);
     if (preciseOpen) return togglePrecise();
     if (!$('#searchbar').hidden) return closeSearch();
     if (S.tool) return setTool(S.tool);

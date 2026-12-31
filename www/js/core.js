@@ -243,7 +243,7 @@ function pushUndo(pre) {
   S.redo.length = 0; markDirty(); updateUndoUi();
 }
 function updateUndoUi() {
-  const u = $('#bUndo'), r = $('#bRedo'); if (u) u.disabled = !S.undo.length; if (r) r.disabled = !S.redo.length;
+  const u = $('#bUndo'), r = $('#bRedo'); if (u) u.disabled = !S.undo.length; if (r) r.disabled = !S.redo.length; if (u && r) u.hidden = r.hidden = !S.undo.length && !S.redo.length;
 }
 function undo() {
   if (!S.undo.length) return;

@@ -1,0 +1,21 @@
+NextPDF 1.6.1 (31/12/2026): mais espaço na tela e pesquisa
+
+O QUE MUDOU
+- A barra de botões só aparece ao tocar em Ver, Anotar, Assinar, Editar, Páginas ou Mais. Tocar de novo ou na página fecha.
+- A ferramenta em uso aparece na faixa de opções, com × para encerrar.
+- Lupa fixa no topo para pesquisar no PDF. A busca começa na página atual e encontra palavras guardadas em pedaços.
+- Desfazer e refazer aparecem só quando há algo para desfazer.
+
+COMO ENVIAR
+No GitHub: Add file > Upload files, arraste o conteúdo da pasta (não o zip) e confirme.
+O repositório precisa estar na 1.6.0.
+
+ARQUIVOS ALTERADOS
+- LEIA-ME.md
+- www/css/app.css
+- www/index.html
+- www/js/core.js
+- www/js/main.js
+- www/js/tabs.js
+- www/js/version.js
+- www/js/viewer.js

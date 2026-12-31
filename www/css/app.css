@@ -382,3 +382,15 @@ body.has-upd .ubadge{display:grid}
 .imgs .imb button{flex:1;height:40px;border:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center}
 .imgs .imb button[disabled]{opacity:.28}
 .imgs .add{min-height:132px;align-items:center;justify-content:center;gap:6px;border-style:dashed}
+
+/* ===== 1.6.1: barra de botões sob demanda, por cima da página (a leitura não pula ao abrir) ===== */
+#toolbar{position:absolute;left:0;right:0;bottom:0;z-index:8;box-shadow:0 -6px 18px rgba(15,23,42,.12);animation:barIn .16s ease-out}
+#toolbar[hidden]{display:none}
+@keyframes barIn{from{transform:translateY(100%)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){#toolbar{animation:none}}
+.vwrap{overflow:hidden}
+.bar-up #pagebadge{bottom:80px}
+.bar-up #ctx:not(.up){bottom:118px}
+.toolchip{display:flex;align-items:center;gap:6px;flex:none;height:36px;padding:0 10px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:600;white-space:nowrap}
+.toolchip svg{width:17px;height:17px}
+#top .ib[hidden]{display:none}

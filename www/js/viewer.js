@@ -87,7 +87,7 @@ async function openDocument(pageList, name, st = null) {
   updateUndoUi();
   $('#home').hidden = true; $('#editor').hidden = false;
   $('#docName').textContent = S.name;
-  buildViewer(); setTab('view');
+  buildViewer(); setTab('view', false);
   if (st && st.meta) S.meta = st.meta; else loadMeta();
   await new Promise(r => requestAnimationFrame(r)); initialZoom();
   if (st && st.page) scrollToPage(st.page, false);
@@ -261,7 +261,7 @@ async function pageText(pg) {
   const page = await S.sources.get(pg.src).doc.getPage(pg.idx + 1);
   const c = await page.getTextContent();
   let text = ''; const offs = [];
-  c.items.forEach((it, k) => { offs.push([text.length, text.length + it.str.length, k]); text += it.str + ' '; });
+  c.items.forEach((it, k) => { offs.push([text.length, text.length + it.str.length, k]); text += it.str + (it.hasEOL || !it.str ? ' ' : ''); });
   const val = { text: fold(text), offs }; search.cache.set(key, val); return val;
 }
 async function runSearch(q) {
@@ -269,22 +269,23 @@ async function runSearch(q) {
   search.q = q.trim(); search.hits = []; search.cur = -1;
   $$('.tl span.hit,.tl span.cur').forEach(s => s.classList.remove('hit', 'cur'));
   if (search.q.length < 1) { $('#qCount').textContent = ''; return; }
-  const f = fold(search.q);
+  const re = new RegExp(fold(search.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'g'); let any = false;
   $('#qCount').textContent = '…';
   for (const pg of pages) {
     if (!pg.src) continue;
     let r; try { r = await pageText(pg); } catch (e) { if (run !== search.run) return; continue; }
     if (run !== search.run || srcs !== S.sources) return;
     const { text, offs } = r;
-    let p = 0;
-    while ((p = text.indexOf(f, p)) !== -1) {
-      const items = offs.filter(o => o[0] < p + f.length && o[1] > p).map(o => o[2]);
-      search.hits.push({ uid: pg.uid, items }); p += f.length;
+    if (text.trim()) any = true; let m; re.lastIndex = 0;
+    while ((m = re.exec(text))) {
+      const p = m.index, e = p + m[0].length, items = offs.filter(o => o[0] < e && o[1] > p).map(o => o[2]);
+      search.hits.push({ uid: pg.uid, items });
       if (search.hits.length > 2000) break;
     }
   }
-  $('#qCount').textContent = search.hits.length ? `1/${search.hits.length}` : '0';
-  if (search.hits.length) gotoHit(0);
+  $('#qCount').textContent = search.hits.length ? `1/${search.hits.length}` : 'Nada';
+  if (!any) toast('Este PDF não tem texto para pesquisar. Deve ser uma digitalização (imagem).', 5000);
+  if (search.hits.length) { const c = currentIndex(), k = search.hits.findIndex(x => pages.findIndex(q => q.uid === x.uid) >= c); gotoHit(k < 0 ? 0 : k); }
   $$('.pg', pagesEl).forEach(applySearchMarks);
 }
 function applySearchMarks(d) {

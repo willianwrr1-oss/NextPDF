@@ -60,6 +60,7 @@
     <header id="top">
       <button class="ib" id="bBack" aria-label="Voltar"><i data-lucide="chevron-left"></i></button>
       <div class="title"><b id="docName">documento.pdf</b><small id="docInfo"></small></div>
+      <button class="ib" id="bSearch" aria-label="Pesquisar no PDF"><i data-lucide="search"></i></button>
       <button class="ib" id="bUndo" aria-label="Desfazer"><i data-lucide="undo-2"></i></button>
       <button class="ib" id="bRedo" aria-label="Refazer"><i data-lucide="redo-2"></i></button>
       <button class="save" id="bSave"><i data-lucide="download"></i><span>Salvar</span></button>
@@ -69,7 +70,7 @@
 
     <div id="searchbar" hidden>
       <i data-lucide="search"></i>
-      <input id="qInput" type="search" placeholder="Buscar no documento" autocomplete="off">
+      <input id="qInput" type="search" placeholder="Pesquisar no PDF" autocomplete="off">
       <span id="qCount"></span>
       <button class="ib sm" id="qPrev" aria-label="Anterior"><i data-lucide="chevron-up"></i></button>
       <button class="ib sm" id="qNext" aria-label="Próximo"><i data-lucide="chevron-down"></i></button>
@@ -81,11 +82,11 @@
       <button id="pagebadge">1 / 1</button>
       <div id="measure" hidden></div>
       <div id="ctx" hidden></div>
+      <div id="toolbar" hidden></div>
     </div>
 
     <div id="precise" hidden></div>
     <div id="optbar" hidden></div>
-    <div id="toolbar"></div>
     <nav id="tabs">
       <button data-tab="view"><i data-lucide="eye"></i><span>Ver</span></button>
       <button data-tab="annot"><i data-lucide="highlighter"></i><span>Anotar</span></button>

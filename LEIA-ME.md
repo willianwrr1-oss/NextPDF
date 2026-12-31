@@ -66,3 +66,7 @@ Applicationid `com.willian.nextpdf` · versionCode = minutos desde 1970 · versi
 - Calibri sai com Carlito e Cambria com Caladea, que têm as mesmas larguras de letra. Outras fontes viram a mais próxima.
 - `patch_android.py`: `setTextZoom(100)`, para o tamanho de letra do Android não mudar medidas.
 - Limites: formatos antigos (.doc, .xls, .ppt), arquivos com senha, OCR, sombras e animações, fórmulas sem resultado gravado.
+
+### 1.6.1: mais espaço na tela
+- `#toolbar` fica por cima da página (dentro de `.vwrap`) e só abre pelo menu inferior: `showBar` em `www/js/main.js`.
+- Lupa `#bSearch` no cabeçalho. Desfazer e refazer aparecem quando há algo para desfazer.

@@ -1,5 +1,14 @@
 window.NEXTPDF_VERSIONS = [
   {
+    "v": "1.6.1",
+    "date": "31/12/2026",
+    "notes": [
+      "Mais espaço na tela: a barra de botões só aparece ao tocar em Ver, Anotar, Assinar, Editar, Páginas ou Mais. Tocar de novo ou na página fecha.",
+      "Lupa fixa no topo para pesquisar no PDF. A busca começa na página atual e encontra palavras que o PDF guarda em pedaços.",
+      "A ferramenta em uso aparece na faixa de opções, com × para encerrar."
+    ]
+  },
+  {
     "v": "1.6.0",
     "date": "31/12/2026",
     "notes": [

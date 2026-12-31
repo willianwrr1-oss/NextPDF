@@ -25,7 +25,7 @@ function loadTab(t, show = true) {
   t.scroll = st.scroll || 0; if (show) showEditor();
   $('#ctx').hidden = true; $('#docName').textContent = S.name; updateUndoUi();
   pagesEl.style.setProperty('--iz', 1 / S.zoom);
-  buildViewer(); setTab(S.tab || 'view');
+  buildViewer(); setTab(S.tab || 'view', false);
   requestAnimationFrame(() => { viewer.scrollTop = st.scroll || 0; updateBadge(); });
 }
 function destroyDoc(sources) { sources.forEach(s => { try { s.doc.destroy(); } catch (e) { } }); sources.clear(); }
